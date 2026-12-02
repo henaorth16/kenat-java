@@ -65,7 +65,7 @@ public final class Holidays {
         FixedEntry fixed = FIXED.get(holidayKey);
         if (fixed != null) {
             return new Holiday(holidayKey, fixed.tags(), false, name, desc,
-                    new EthiopianDate(ethYear, fixed.month(), fixed.day()), null);
+                    new EthiopianDate(ethYear, fixed.month(), fixedHolidayDay(holidayKey, ethYear, fixed.day())), null);
         }
 
         // Movable Christian feast?
@@ -251,6 +251,18 @@ public final class Holidays {
     // -----------------------------------------------------------------------
 
     private record IslamicOccurrence(EthiopianDate ethiopian, GregorianDate gregorian) {}
+
+    /**
+     * Genna stays on Julian December 25 (Gregorian January 7). After a leap
+     * year (Pagume 6), the new year starts a day later, so Genna moves to
+     * Tahsas 28.
+     */
+    private static int fixedHolidayDay(String holidayKey, int ethYear, int day) {
+        if ("gena".equals(holidayKey) && EthiopianCalendarUtils.isEthiopianLeapYear(ethYear - 1)) {
+            return day - 1;
+        }
+        return day;
+    }
 
     private static List<IslamicOccurrence> findIslamicOccurrences(
             int ethYear, int hijriMonth, int hijriDay) {
