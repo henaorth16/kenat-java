@@ -199,4 +199,41 @@ class HolidaysTest {
             }
         }
     }
+
+    @Nested
+    @DisplayName("Genna (Ethiopian Christmas)")
+    class Genna {
+
+        @Test
+        void isOnTahsas29InMostYears() {
+            Holiday genna = Holidays.getHoliday("gena", 2015);
+            assertEquals(new EthiopianDate(2015, 4, 29), genna.ethiopian());
+            assertEquals(new GregorianDate(2023, 1, 7), Conversions.toGC(2015, 4, 29));
+        }
+
+        @Test
+        void isOnTahsas28InTheYearAfterALeapYear() {
+            // 2015 E.C. has Pagume 6, so 2016 starts on September 12 and
+            // Tahsas 29, 2016 is January 8, 2024. Genna was on January 7, 2024.
+            Holiday genna = Holidays.getHoliday("gena", 2016);
+            assertEquals(new EthiopianDate(2016, 4, 28), genna.ethiopian());
+            assertEquals(new GregorianDate(2024, 1, 7), Conversions.toGC(2016, 4, 28));
+        }
+
+        @Test
+        void alwaysFallsOnJanuary7() {
+            for (int year = 1893; year <= 2091; year++) {
+                EthiopianDate e = Holidays.getHoliday("gena", year).ethiopian();
+                assertEquals(new GregorianDate(year + 8, 1, 7),
+                        Conversions.toGC(year, e.month(), e.day()), "Genna " + year);
+            }
+        }
+
+        @Test
+        void isListedUnderTahsas28ByGetHolidaysInMonthIn2016() {
+            Holiday genna = Holidays.getHolidaysInMonth(2016, 4, "amharic").stream()
+                    .filter(h -> h.key().equals("gena")).findFirst().orElseThrow();
+            assertEquals(28, genna.ethiopian().day());
+        }
+    }
 }
