@@ -136,4 +136,25 @@ class GeezConverterTest {
             assertEquals(n, GeezConverter.toArabic(GeezConverter.toGeez(n)), "round trip failed for " + n);
         }
     }
+
+    @Test
+    @DisplayName("treats ፼ as a multiplier for numbers of 10^8 and above")
+    void myriadMultipliesForLargeNumbers() {
+        assertEquals(100_000_000, GeezConverter.toArabic("፼፼"));
+        assertEquals(123_456_789, GeezConverter.toArabic(GeezConverter.toGeez(123_456_789)));
+        assertEquals(2_000_000_000, GeezConverter.toArabic(GeezConverter.toGeez(2_000_000_000)));
+        assertThrows(GeezConverterException.class,
+                () -> GeezConverter.toArabic(GeezConverter.toGeez(1_000_000_000_000L)));
+    }
+
+    @Test
+    @DisplayName("round-trips toGeez → toArabic over a wide range")
+    void roundTripWideRange() {
+        for (int n = 1; n <= 20_000; n++) {
+            assertEquals(n, GeezConverter.toArabic(GeezConverter.toGeez(n)), "round trip failed for " + n);
+        }
+        for (int n : new int[]{99_999, 100_000, 1_000_000, 99_999_999, 100_000_000, 100_000_001, 987_654_321}) {
+            assertEquals(n, GeezConverter.toArabic(GeezConverter.toGeez(n)), "round trip failed for " + n);
+        }
+    }
 }

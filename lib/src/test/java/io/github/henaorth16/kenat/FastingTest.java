@@ -24,7 +24,7 @@ class FastingTest {
         void abiyTsome() {
             DateRange period = Fasting.getFastingPeriod(FastingKeys.ABIY_TSOME, YEAR).orElseThrow();
             assertEquals(new EthiopianDate(2016, 7, 2), period.start());
-            assertEquals(new EthiopianDate(2016, 8, 25), period.end());
+            assertEquals(new EthiopianDate(2016, 8, 26), period.end());
         }
 
         @Test
@@ -100,7 +100,7 @@ class FastingTest {
             Fasting.FastingInfoResult en =
                     Fasting.getFastingInfo(FastingKeys.ABIY_TSOME, YEAR, "english").orElseThrow();
             assertTrue(en.name().toLowerCase().contains("great lent"));
-            assertEquals(new EthiopianDate(2016, 8, 25), en.period().end());
+            assertEquals(new EthiopianDate(2016, 8, 26), en.period().end());
         }
 
         @Test
@@ -232,5 +232,16 @@ class FastingTest {
         void unknownKeyReturnsEmpty() {
             assertTrue(Fasting.getFastingDays("NOPE", YEAR, 1).isEmpty());
         }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "Abiy Tsome is 55 days ending the day before Fasika in {0}")
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1893, 1950, 2000, 2016, 2017, 2018, 2050, 2091})
+    void abiyTsomeIs55DaysEndingTheDayBeforeFasika(int year) {
+        DateRange period = Fasting.getFastingPeriod(FastingKeys.ABIY_TSOME, year).orElseThrow();
+        EthiopianDate fasika = BahireHasab.getBahireHasab(year).movableFeasts().get("fasika").ethiopian();
+        assertEquals(55, DayArithmetic.diffInDays(period.end(), period.start()) + 1);
+        assertEquals(fasika, DayArithmetic.addDays(period.end(), 1));
+        assertEquals(java.time.DayOfWeek.SATURDAY,
+                Conversions.toGCDate(period.end().year(), period.end().month(), period.end().day()).getDayOfWeek());
     }
 }
