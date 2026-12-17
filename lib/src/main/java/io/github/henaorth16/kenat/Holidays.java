@@ -33,10 +33,10 @@ public final class Holidays {
     private static final Map<String, FixedEntry> FIXED = Map.ofEntries(
             Map.entry("enkutatash",    new FixedEntry(1,  1,  List.of(HolidayTags.PUBLIC, HolidayTags.CULTURAL))),
             Map.entry("meskel",        new FixedEntry(1,  17, List.of(HolidayTags.PUBLIC, HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN))),
-            Map.entry("beherbehereseb",new FixedEntry(3,  29, List.of(HolidayTags.PUBLIC, HolidayTags.STATE))),
+            Map.entry("beherbehereseb",new FixedEntry(3,  29, List.of(HolidayTags.STATE, HolidayTags.MEMORIAL))),
             Map.entry("gena",          new FixedEntry(4,  29, List.of(HolidayTags.PUBLIC, HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN))),
             Map.entry("timket",        new FixedEntry(5,  11, List.of(HolidayTags.PUBLIC, HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN))),
-            Map.entry("martyrsDay",    new FixedEntry(6,  12, List.of(HolidayTags.PUBLIC, HolidayTags.STATE))),
+            Map.entry("martyrsDay",    new FixedEntry(6,  12, List.of(HolidayTags.STATE, HolidayTags.MEMORIAL))),
             Map.entry("adwa",          new FixedEntry(6,  23, List.of(HolidayTags.PUBLIC, HolidayTags.STATE))),
             Map.entry("labour",        new FixedEntry(8,  23, List.of(HolidayTags.PUBLIC, HolidayTags.STATE))),
             Map.entry("patriots",      new FixedEntry(8,  27, List.of(HolidayTags.PUBLIC, HolidayTags.STATE)))

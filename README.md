@@ -240,6 +240,8 @@ Holiday h = Holidays.getHoliday("fasika", 2016);
 List<Holiday> month  = Holidays.getHolidaysInMonth(2016, 1, "amharic");
 List<Holiday> year   = Holidays.getHolidaysForYear(2016, "english");
 // Filter by tag
+// PUBLIC = the 12 days off set by Proclamation No. 1334/2024. Martyrs' Day and
+// Nations, Nationalities and Peoples' Day are tagged MEMORIAL (not a day off).
 List<Holiday> pub = Holidays.getHolidaysForYear(2016, "amharic",
                         List.of(HolidayTags.PUBLIC));
 ```

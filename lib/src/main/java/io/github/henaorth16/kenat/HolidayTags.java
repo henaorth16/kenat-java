@@ -12,6 +12,8 @@ public final class HolidayTags {
     public static final String MUSLIM    = "muslim";
     public static final String STATE     = "state";
     public static final String CULTURAL  = "cultural";
+    /** Commemorated nationally but not a day off (Proclamation No. 1334/2024). */
+    public static final String MEMORIAL  = "memorial";
     public static final String OTHER     = "other";
 
     /**
