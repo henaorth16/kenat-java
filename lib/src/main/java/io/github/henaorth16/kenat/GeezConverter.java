@@ -115,32 +115,58 @@ public final class GeezConverter {
         }
         if (geezStr.isBlank()) return 0;
 
-        int total         = 0;
-        int currentNumber = 0;
-
-        // Iterate over Unicode code points (each Ge'ez numeral is one code point but
+        // Validate every code point first (each Ge'ez numeral is one code point but
         // may be represented as two Java chars — a supplementary-plane surrogate pair).
         int i = 0;
         while (i < geezStr.length()) {
             int cp = geezStr.codePointAt(i);
             String ch = new String(Character.toChars(cp));
             i += Character.charCount(cp);
-
-            Integer value = REVERSE_MAP.get(ch);
-            if (value == null) {
+            if (!REVERSE_MAP.containsKey(ch)) {
                 throw new GeezConverterException("Unknown Ge'ez numeral: " + ch);
             }
+        }
 
-            if (value == 100 || value == 10_000) {
+        long result = parseSegment(geezStr);
+        if (result > Integer.MAX_VALUE) {
+            throw new GeezConverterException("Ge'ez numeral is too large for an int: " + geezStr);
+        }
+        return (int) result;
+    }
+
+    /**
+     * ፼ multiplies everything before it by 10000, so ፼፼ is 10^8. Split at the
+     * last ፼: the part after it is below 10000; the part before it (empty means 1)
+     * is parsed the same way and multiplied.
+     */
+    private static long parseSegment(String segment) {
+        int split = segment.lastIndexOf(TEN_THOUSAND);
+        if (split == -1) return parseBelowTenThousand(segment);
+        String head = segment.substring(0, split);
+        long multiplier = head.isEmpty() ? 1 : parseSegment(head);
+        if (multiplier > Integer.MAX_VALUE) {
+            throw new GeezConverterException("Ge'ez numeral is too large for an int: " + segment);
+        }
+        return multiplier * 10_000
+                + parseBelowTenThousand(segment.substring(split + TEN_THOUSAND.length()));
+    }
+
+    /** Parses a segment without ፼ (a value below 10000). */
+    private static long parseBelowTenThousand(String segment) {
+        long currentNumber = 0;
+        int i = 0;
+        while (i < segment.length()) {
+            int cp = segment.codePointAt(i);
+            String ch = new String(Character.toChars(cp));
+            i += Character.charCount(cp);
+            int value = REVERSE_MAP.get(ch);
+            if (value == 100) {
+                // A standalone ፻ means one hundred.
                 currentNumber = (currentNumber == 0 ? 1 : currentNumber) * value;
-                if (value == 10_000) {
-                    total += currentNumber;
-                    currentNumber = 0;
-                }
             } else {
                 currentNumber += value;
             }
         }
-        return total + currentNumber;
+        return currentNumber;
     }
 }

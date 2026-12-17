@@ -33,9 +33,11 @@ public final class Fasting {
         return switch (fastKey) {
             case FastingKeys.ABIY_TSOME -> {
                 Holiday abiy   = bh.movableFeasts().get("abiyTsome");
-                Holiday siklet = bh.movableFeasts().get("siklet");
-                yield (abiy != null && siklet != null)
-                        ? Optional.of(new DateRange(abiy.ethiopian(), siklet.ethiopian()))
+                Holiday fasika = bh.movableFeasts().get("fasika");
+                // The 55-day Lent runs through the Saturday before Fasika.
+                yield (abiy != null && fasika != null)
+                        ? Optional.of(new DateRange(abiy.ethiopian(),
+                                DayArithmetic.addDays(fasika.ethiopian(), -1)))
                         : Optional.empty();
             }
             case FastingKeys.TSOME_HAWARYAT -> {
