@@ -54,10 +54,13 @@ public final class Fasting {
                                 DayArithmetic.addDays(nineveh.ethiopian(), 2)))
                         : Optional.empty();
             }
+            // Ends on the eve of Genna, which falls on Tahsas 28 (not 29) in the
+            // year after a leap year, so the fast then ends on Tahsas 27.
             case FastingKeys.TSOME_NEBIYAT ->
                 Optional.of(new DateRange(
                         new EthiopianDate(ethiopianYear, 3, 15),
-                        new EthiopianDate(ethiopianYear, 4, 28)));
+                        new EthiopianDate(ethiopianYear, 4,
+                                EthiopianCalendarUtils.isEthiopianLeapYear(ethiopianYear - 1) ? 27 : 28)));
             case FastingKeys.FILSETA ->
                 Optional.of(new DateRange(
                         new EthiopianDate(ethiopianYear, 12, 1),
