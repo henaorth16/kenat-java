@@ -452,8 +452,8 @@ public final class KenatConstants {
         m.put(FastingKeys.FILSETA, new FastingInfo(
                 new LocalizedText("ፍልሰታ", "Filseta"),
                 new LocalizedText(
-                        "ፆመ ፍልሰታ /ከነሐሴ 1 እስከ ነሐሴ 14 ቀን/ የእመቤታችን ዕረፍት፣ ትንሣኤና ዕርገቷ የሚታሰብበት ወቅት ነው፡፡",
-                        "A fixed 14-day fast (Nehase 1–14) commemorating the Dormition, Resurrection, and Assumption of the Virgin Mary; a season of prayer and intercession."
+                        "ፆመ ፍልሰታ /ከነሐሴ 1 እስከ ነሐሴ 15 ቀን/ የእመቤታችን ዕረፍት፣ ትንሣኤና ዕርገቷ የሚታሰብበት ወቅት ነው፡፡",
+                        "A fixed 15-day fast (Nehase 1-15) before the Feast of the Assumption on Nehase 16, commemorating the Dormition, Resurrection, and Assumption of the Virgin Mary; a season of prayer and intercession."
                 ),
                 List.of(HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN)
         ));
@@ -477,15 +477,120 @@ public final class KenatConstants {
         ));
 
         m.put(FastingKeys.GAHAD, new FastingInfo(
-                new LocalizedText("ገሀድ", "Gahad (Eve of Timket)"),
+                new LocalizedText("ገሀድ (የጥምቀት ዋዜማ)", "Gahad (Eve of Timket)"),
                 new LocalizedText(
-                        "ጥምቀት ረቡዕ ወይም ዓርብ ሲውል የሳምንቱ ጾም ወደ ዋዜማው (ጥር 10) ይዛወራል።",
-                        "When Timket falls on a Wednesday or Friday, the weekly fast moves to its eve (Tir 10)."
+                        "የጥምቀት ዋዜማ (ጥር 10) በየዓመቱ የሚጾም ጾም ነው።",
+                        "The eve of Timket (Tir 10), kept as a fast day every year."
                 ),
                 List.of(HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN)
         ));
 
+        m.put(FastingKeys.GAHAD_GENNA, new FastingInfo(
+                new LocalizedText("ገሀድ (የገና ዋዜማ)", "Gahad (Eve of Genna)"),
+                new LocalizedText(
+                        "የገና ዋዜማ (ታሕሳስ 28፤ ከዘመነ ሉቃስ በኋላ ባለው ዓመት ታሕሳስ 27) የሚጾም ሲሆን የጾመ ነቢያት የመጨረሻ ቀን ነው።",
+                        "The eve of Genna (Tahsas 28, or Tahsas 27 in the year after a leap year), kept as a fast day every year; it is also the last day of Tsome Nebiyat."
+                ),
+                List.of(HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN)
+        ));
+
+        m.put(FastingKeys.TSOME_HIRKAL, new FastingInfo(
+                new LocalizedText("ጾመ ሕርቃል", "Tsome Hirkal (first 8 days of Great Lent)"),
+                new LocalizedText(
+                        "የዐቢይ ጾም የመጀመሪያዎቹ 8 ቀናት ናቸው።",
+                        "The first eight days of Great Lent, kept in memory of Emperor Heraclius."
+                ),
+                List.of(HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN)
+        ));
+
+        m.put(FastingKeys.TSOME_ARBA, new FastingInfo(
+                new LocalizedText("ጾመ አርባ", "Tsome Arba (the 40 days of Great Lent)"),
+                new LocalizedText(
+                        "ከጾመ ሕርቃል ቀጥሎ ያሉት የዐቢይ ጾም 40 ቀናት ናቸው።",
+                        "The forty days of Great Lent after Tsome Hirkal, remembering Christ's forty-day fast."
+                ),
+                List.of(HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN)
+        ));
+
+        m.put(FastingKeys.HIMAMAT, new FastingInfo(
+                new LocalizedText("ሕማማት", "Himamat (Holy Week)"),
+                new LocalizedText(
+                        "ከሆሳዕና እስከ ቅዳሜ ሥዑር ያሉት የዐቢይ ጾም የመጨረሻዎቹ 7 ቀናት ናቸው።",
+                        "The last seven days of Great Lent, from Hosanna to the Saturday before Fasika."
+                ),
+                List.of(HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN)
+        ));
+
+        m.put(FastingKeys.TSOME_TSIGE, new FastingInfo(
+                new LocalizedText("ጾመ ጽጌ", "Tsome Tsige (Fast of Flowers)"),
+                new LocalizedText(
+                        "ከመስከረም 26 እስከ ኅዳር 6 በፈቃድ የሚጾም የጽጌ ጾም ነው።",
+                        "An optional fast from Meskerem 26 to Hidar 6, kept mostly by monastics and the devout, remembering the Holy Family's flight to Egypt."
+                ),
+                List.of(HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN, HolidayTags.OPTIONAL)
+        ));
+
         FASTING_INFO = Collections.unmodifiableMap(m);
+    }
+
+    // -----------------------------------------------------------------------
+    // Islamic observances (Muslim mode)
+    // -----------------------------------------------------------------------
+
+    /**
+     * Names and descriptions of the Islamic observances returned by
+     * {@link Observances#getIslamicObservances} and shown in Muslim mode.
+     */
+    public static final Map<String, HolidayInfo> ISLAMIC_OBSERVANCE_INFO;
+
+    static {
+        Map<String, HolidayInfo> m = new LinkedHashMap<>();
+        m.put("islamicNewYear", new HolidayInfo(
+                new LocalizedText("የሂጅራ አዲስ ዓመት", "Islamic New Year"),
+                new LocalizedText("የሂጅራ ዓመት መጀመሪያ (ሙሐረም 1)።", "The first day of the Hijri year (1 Muharram).")));
+        m.put("tasua", new HolidayInfo(
+                new LocalizedText("ታሱዓ", "Tasu'a"),
+                new LocalizedText("ሙሐረም 9፤ ከዓሹራ ጋር የሚጾም የሱና ጾም።", "The 9th of Muharram, a Sunnah fast kept together with Ashura.")));
+        m.put("ashura", new HolidayInfo(
+                new LocalizedText("ዓሹራ", "Ashura"),
+                new LocalizedText("ሙሐረም 10፤ የሱና ጾም ቀን።", "The 10th of Muharram, a recommended (Sunnah) fast day.")));
+        m.put("israMiraj", new HolidayInfo(
+                new LocalizedText("ኢስራእ ወል ሚዕራጅ", "Isra and Mi'raj"),
+                new LocalizedText("ረጀብ 27፤ የነቢዩ ሙሐመድ የሌሊት ጉዞ እና ዕርገት የሚታሰብበት ሌሊት።", "The night of 27 Rajab, remembering the Prophet's night journey and ascension. Observed from the evening before.")));
+        m.put("midShaban", new HolidayInfo(
+                new LocalizedText("የሻዕባን አጋማሽ ሌሊት", "Mid-Sha'ban"),
+                new LocalizedText("የሻዕባን 15 ሌሊት (ለይለቱል በራኣ)።", "The night of 15 Sha'ban (Laylat al-Bara'ah). Observed from the evening before.")));
+        m.put("ramadanStart", new HolidayInfo(
+                new LocalizedText("የረመዳን ጾም መጀመሪያ", "Ramadan begins"),
+                new LocalizedText("የረመዳን ወር የመጀመሪያ የጾም ቀን።", "The first day of fasting in the month of Ramadan.")));
+        m.put("laylatAlQadr", new HolidayInfo(
+                new LocalizedText("ለይለቱል ቀድር", "Laylat al-Qadr"),
+                new LocalizedText("የረመዳን 27 ሌሊት (የቀድር ሌሊት)።", "The Night of Power, commonly observed on the night of 27 Ramadan (from the evening before).")));
+        m.put("ramadanEnd", new HolidayInfo(
+                new LocalizedText("የረመዳን ጾም መጨረሻ", "Ramadan ends"),
+                new LocalizedText("የረመዳን የመጨረሻ የጾም ቀን፤ በማግስቱ ዒድ አል ፈጥር ነው።", "The last day of fasting in Ramadan; Eid al-Fitr is the next day.")));
+        m.put("shawwalSixStart", new HolidayInfo(
+                new LocalizedText("የሸዋል ስድስት ቀናት ጾም መጀመሪያ", "Six days of Shawwal begin"),
+                new LocalizedText("ከዒድ አል ፈጥር በኋላ የሚጾሙ ስድስት የሱና ቀናት (በወሩ ውስጥ በማንኛውም ቀን መጾም ይቻላል)።", "Six Sunnah fast days after Eid al-Fitr; shown from the day after Eid, though they may be kept on any days of Shawwal.")));
+        m.put("shawwalSixEnd", new HolidayInfo(
+                new LocalizedText("የሸዋል ስድስት ቀናት ጾም መጨረሻ", "Six days of Shawwal end"),
+                new LocalizedText("የሸዋል ስድስት የሱና ጾም ቀናት መጨረሻ።", "The last of the six Sunnah fast days after Eid al-Fitr, when kept straight after Eid.")));
+        m.put("dhulHijjahStart", new HolidayInfo(
+                new LocalizedText("የዙልሒጃ አሥሩ ቀናት መጀመሪያ", "First ten days of Dhul Hijjah begin"),
+                new LocalizedText("የዙልሒጃ የመጀመሪያዎቹ አሥር ቀናት መጀመሪያ፤ ከ1 እስከ 9 መጾም ይወደዳል።", "The start of the first ten days of Dhul Hijjah; fasting days 1-9 is recommended.")));
+        m.put("dhulHijjahEnd", new HolidayInfo(
+                new LocalizedText("የዙልሒጃ አሥሩ ቀናት መጨረሻ", "First ten days of Dhul Hijjah end"),
+                new LocalizedText("የዙልሒጃ አሥሩ ቀናት መጨረሻ (ዒድ አል አድሐ)።", "The tenth day of Dhul Hijjah, Eid al-Adha.")));
+        m.put("arafah", new HolidayInfo(
+                new LocalizedText("የዓረፋ ቀን", "Day of Arafah"),
+                new LocalizedText("ዙልሒጃ 9፤ ከዒድ አል አድሐ በፊት ያለው ቀን፤ የሱና ጾም ቀን።", "The 9th of Dhul Hijjah, the day before Eid al-Adha; a recommended fast for those not on Hajj.")));
+        m.put("ayyamAlBid", new HolidayInfo(
+                new LocalizedText("አያሙል ቢድ", "Ayyam al-Bid (White Days)"),
+                new LocalizedText("የእያንዳንዱ የሂጅራ ወር 13ኛ፣ 14ኛ እና 15ኛ ቀናት የሱና ጾም።", "The 13th, 14th and 15th of each Hijri month, recommended (Sunnah) fast days.")));
+        m.put("mondayThursdayFast", new HolidayInfo(
+                new LocalizedText("የሰኞ እና የሐሙስ ጾም", "Monday and Thursday fast"),
+                new LocalizedText("ሰኞ እና ሐሙስ የሚጾም የሱና ጾም።", "A recommended (Sunnah) fast on Mondays and Thursdays.")));
+        ISLAMIC_OBSERVANCE_INFO = Collections.unmodifiableMap(m);
     }
 
     // -----------------------------------------------------------------------
@@ -496,7 +601,7 @@ public final class KenatConstants {
      * Islamic holiday dates Ethiopia actually observed (Gregorian), keyed by
      * holiday key ({@code eidFitr}, {@code eidAdha}, {@code moulid}).
      *
-     * <p>They replace the calculated (Umm al-Qura) date when it is within three
+     * <p>They replace the calculated (Umm al-Qura, see {@link Hijri}) date when it is within three
      * days, because the real date depends on moon sighting. Source:
      * python-holidays' confirmed Ethiopian dates (2018–2025), cross-checked with
      * published Ethiopian holiday lists. Occurrences without a confirmed date

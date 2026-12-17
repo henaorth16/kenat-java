@@ -21,10 +21,17 @@ import java.util.*;
  * <ul>
  *   <li>{@code "christian"} — Christian holidays plus the Orthodox monthly
  *       commemorations from {@link OrthodoxCommemorations}</li>
- *   <li>{@code "muslim"} — Muslim holidays plus a Jummah entry on every Friday</li>
+ *   <li>{@code "muslim"} — Muslim holidays, Islamic observances
+ *       ({@link Observances}) and a Jummah entry on every Friday; each day also
+ *       carries its Hijri date</li>
  *   <li>{@code "public"} — public holidays only</li>
  *   <li>{@code null} — no mode filter; {@code holidayFilter} applies as given</li>
  * </ul>
+ *
+ * <p>{@code showHijri} (on by default in {@code "muslim"} mode) adds the Hijri
+ * date to every day and lists the Hijri months the grid spans;
+ * {@code hijriAdjustment} (-2..2) shifts the Hijri dates and the calculated
+ * (estimated) Islamic holidays to match local moon sighting.
  */
 public final class MonthGrid {
 
@@ -48,6 +55,10 @@ public final class MonthGrid {
      * @param holidayFilter tag filter for holidays (null = no filter)
      * @param mode          short-hand filter: "christian", "muslim", "public", or null
      * @param showAllSaints include all saints even outside their nigs month
+     * @param showHijri     show the Hijri date on each day; {@code null} means
+     *                      on in {@code "muslim"} mode and off otherwise
+     * @param hijriAdjustment Hijri day adjustment, -2..2 (default 0); also moves
+     *                      calculated (estimated) Islamic holidays
      */
     public record MonthGridConfig(
             Integer year,
@@ -57,8 +68,17 @@ public final class MonthGrid {
             String weekdayLang,
             List<String> holidayFilter,
             String mode,
-            boolean showAllSaints
+            boolean showAllSaints,
+            Boolean showHijri,
+            int hijriAdjustment
     ) {
+        /** Constructor without the Hijri options (Hijri shown in Muslim mode, no adjustment). */
+        public MonthGridConfig(Integer year, Integer month, int weekStart, boolean useGeez,
+                               String weekdayLang, List<String> holidayFilter, String mode,
+                               boolean showAllSaints) {
+            this(year, month, weekStart, useGeez, weekdayLang, holidayFilter, mode, showAllSaints, null, 0);
+        }
+
         /** Convenience constructor with just year and month. */
         public MonthGridConfig(int year, int month) {
             this(year, month, 1, false, "amharic", null, null, false);
@@ -72,9 +92,45 @@ public final class MonthGrid {
         /** Returns a copy of this config pointing at a different year/month. */
         public MonthGridConfig withYearMonth(int newYear, int newMonth) {
             return new MonthGridConfig(newYear, newMonth, weekStart, useGeez,
-                    weekdayLang, holidayFilter, mode, showAllSaints);
+                    weekdayLang, holidayFilter, mode, showAllSaints, showHijri, hijriAdjustment);
+        }
+
+        /** Returns a copy of this config with {@code showHijri} set. */
+        public MonthGridConfig withShowHijri(boolean show) {
+            return new MonthGridConfig(year, month, weekStart, useGeez,
+                    weekdayLang, holidayFilter, mode, showAllSaints, show, hijriAdjustment);
+        }
+
+        /** Returns a copy of this config with a Hijri day adjustment (-2..2). */
+        public MonthGridConfig withHijriAdjustment(int adjustment) {
+            return new MonthGridConfig(year, month, weekStart, useGeez,
+                    weekdayLang, holidayFilter, mode, showAllSaints, showHijri, adjustment);
+        }
+
+        /** Whether Hijri dates are shown: {@code showHijri}, or Muslim mode when unset. */
+        public boolean hijriShown() {
+            return showHijri != null ? showHijri : "muslim".equals(mode);
         }
     }
+
+    /**
+     * A day's Hijri date in the grid.
+     *
+     * @param year      Hijri year
+     * @param month     Hijri month (1–12)
+     * @param day       Hijri day
+     * @param monthName localized Hijri month name (in {@code weekdayLang})
+     */
+    public record HijriDay(int year, int month, int day, String monthName) {}
+
+    /**
+     * A Hijri month that the grid spans.
+     *
+     * @param year      Hijri year
+     * @param month     Hijri month (1–12)
+     * @param monthName localized Hijri month name
+     */
+    public record HijriMonth(int year, int month, String monthName) {}
 
     // -----------------------------------------------------------------------
     // Result types
@@ -88,7 +144,10 @@ public final class MonthGrid {
      * @param weekday   0=Sunday … 6=Saturday
      * @param weekdayName localized weekday name
      * @param isToday   whether this cell is today's date
-     * @param holidays  holidays and commemorations on this day
+     * @param holidays  holidays and commemorations on this day (in Muslim mode
+     *                  also the day's Islamic observances and Jummah)
+     * @param hijri     the day's Hijri date, or {@code null} when Hijri dates are
+     *                  not shown
      */
     public record MonthGridDay(
             EthiopianDateDisplay ethiopian,
@@ -96,11 +155,18 @@ public final class MonthGrid {
             int weekday,
             String weekdayName,
             boolean isToday,
-            List<Holiday> holidays
+            List<Holiday> holidays,
+            HijriDay hijri
     ) {
         /** Canonical constructor — makes the holidays list immutable. */
         public MonthGridDay {
             holidays = holidays == null ? List.of() : List.copyOf(holidays);
+        }
+
+        /** Constructor without a Hijri date. */
+        public MonthGridDay(EthiopianDateDisplay ethiopian, GregorianDate gregorian, int weekday,
+                            String weekdayName, boolean isToday, List<Holiday> holidays) {
+            this(ethiopian, gregorian, weekday, weekdayName, isToday, holidays, null);
         }
     }
 
@@ -122,6 +188,8 @@ public final class MonthGrid {
      * @param month    month number
      * @param monthName localized month name
      * @param config   the configuration this grid was generated from
+     * @param hijriMonths the Hijri months this Ethiopian month spans, in order, or
+     *                 {@code null} when Hijri dates are not shown
      */
     public record MonthGridResult(
             List<String> headers,
@@ -129,8 +197,15 @@ public final class MonthGrid {
             String year,
             int month,
             String monthName,
-            MonthGridConfig config
+            MonthGridConfig config,
+            List<HijriMonth> hijriMonths
     ) {
+        /** Constructor without Hijri months. */
+        public MonthGridResult(List<String> headers, List<MonthGridDay> days,
+                               String year, int month, String monthName, MonthGridConfig config) {
+            this(headers, days, year, month, monthName, config, null);
+        }
+
         /**
          * Backwards-compatible constructor for callers written against the
          * pre-{@code config} shape of this record. {@link #up()} and
@@ -139,7 +214,7 @@ public final class MonthGrid {
          */
         public MonthGridResult(List<String> headers, List<MonthGridDay> days,
                                String year, int month, String monthName) {
-            this(headers, days, year, month, monthName, null);
+            this(headers, days, year, month, monthName, null, null);
         }
 
         /**
@@ -216,13 +291,14 @@ public final class MonthGrid {
         List<String> filter = buildFilter(config);
 
         // Fetch holidays for the month
-        List<Holiday> holidays = Holidays.getHolidaysInMonth(year, month, lang, filter);
+        List<Holiday> holidays = filteredHolidays(year, month, lang, filter, config.hijriAdjustment());
 
         // Orthodox monthly commemorations, keyed by day of month (christian mode only)
         Map<Integer, List<Holiday>> saintsByDay = buildSaintsMap(year, month, config, lang);
 
         // Build day cells
-        List<MonthGridDay> rawDays = buildDays(year, month, config, holidays, saintsByDay, today, lang);
+        List<HijriMonth> hijriMonths = config.hijriShown() ? new ArrayList<>() : null;
+        List<MonthGridDay> rawDays = buildDays(year, month, config, holidays, saintsByDay, today, lang, hijriMonths);
 
         // Pad the front with nulls according to weekStart
         List<MonthGridDay> paddedDays = padDays(rawDays, config.weekStart());
@@ -238,7 +314,8 @@ public final class MonthGrid {
         String yearLabel = config.useGeez() ? GeezConverter.toGeez(year) : String.valueOf(year);
 
         return new MonthGridResult(headers, paddedDays, yearLabel, month, monthName,
-                config.withYearMonth(year, month));
+                config.withYearMonth(year, month),
+                hijriMonths == null ? null : List.copyOf(hijriMonths));
     }
 
     /** Convenience factory with just year and month. */
@@ -260,7 +337,8 @@ public final class MonthGrid {
                                                  List<Holiday> holidays,
                                                  Map<Integer, List<Holiday>> saintsByDay,
                                                  EthiopianDate today,
-                                                 String lang) {
+                                                 String lang,
+                                                 List<HijriMonth> hijriMonths) {
         int daysInMonth = EthiopianCalendarUtils.getEthiopianDaysInMonth(year, month);
 
         // Build holiday index keyed by day
@@ -277,6 +355,14 @@ public final class MonthGrid {
 
         boolean muslimMode = "muslim".equals(config.mode());
         boolean christianMode = "christian".equals(config.mode());
+
+        Map<Integer, List<Holiday>> observancesByDay = new HashMap<>();
+        if (muslimMode) {
+            for (Observances.IslamicObservance o : Observances.getIslamicObservances(
+                    year, month, lang, config.hijriAdjustment())) {
+                observancesByDay.computeIfAbsent(o.ethiopian().day(), k -> new ArrayList<>()).add(o.toHoliday());
+            }
+        }
 
         List<MonthGridDay> days = new ArrayList<>();
         for (int day = 1; day <= daysInMonth; day++) {
@@ -311,8 +397,23 @@ public final class MonthGrid {
                 dayHolidays.addAll(saintsByDay.getOrDefault(day, List.of()));
             }
 
+            if (muslimMode) {
+                dayHolidays.addAll(observancesByDay.getOrDefault(day, List.of()));
+            }
+
             if (muslimMode && weekday == 5) {
                 dayHolidays.add(jummah(eth, greg, lang));
+            }
+
+            HijriDay hijriDay = null;
+            if (hijriMonths != null) {
+                HijriDate h = Hijri.gregorianToHijri(greg, config.hijriAdjustment());
+                String name = Hijri.hijriMonthName(h.month(), lang);
+                hijriDay = new HijriDay(h.year(), h.month(), h.day(), name);
+                HijriMonth last = hijriMonths.isEmpty() ? null : hijriMonths.get(hijriMonths.size() - 1);
+                if (last == null || last.year() != h.year() || last.month() != h.month()) {
+                    hijriMonths.add(new HijriMonth(h.year(), h.month(), name));
+                }
             }
 
             days.add(new MonthGridDay(
@@ -321,10 +422,45 @@ public final class MonthGrid {
                     weekday,
                     weekdayName,
                     isToday,
-                    dayHolidays
+                    dayHolidays,
+                    hijriDay
             ));
         }
         return days;
+    }
+
+    /**
+     * Holidays for the month. With a Hijri adjustment, calculated (estimated)
+     * Islamic holidays move by {@code -adjustment} days, so they can cross into
+     * this month from the months either side.
+     */
+    private static List<Holiday> filteredHolidays(int year, int month, String lang,
+                                                  List<String> filter, int adjustment) {
+        if (adjustment == 0) return Holidays.getHolidaysInMonth(year, month, lang, filter);
+
+        int[][] months = {
+                month > 1 ? new int[]{year, month - 1} : new int[]{year - 1, 13},
+                {year, month},
+                month < 13 ? new int[]{year, month + 1} : new int[]{year + 1, 1}
+        };
+        List<Holiday> result = new ArrayList<>();
+        for (int[] ym : months) {
+            boolean current = ym[0] == year && ym[1] == month;
+            for (Holiday h : Holidays.getHolidaysInMonth(ym[0], ym[1], lang, filter)) {
+                if (h.hasTag(HolidayTags.ESTIMATED)) {
+                    LocalDate g = LocalDate.of(h.gregorian().year(), h.gregorian().month(), h.gregorian().day())
+                            .minusDays(adjustment);
+                    h = new Holiday(h.key(), h.tags(), h.movable(), h.name(), h.description(),
+                            Conversions.toEC(g),
+                            new GregorianDate(g.getYear(), g.getMonthValue(), g.getDayOfMonth()));
+                    if (h.ethiopian().year() == year && h.ethiopian().month() == month) result.add(h);
+                } else if (current) {
+                    result.add(h);
+                }
+            }
+        }
+        result.sort(Comparator.comparingInt(h -> h.ethiopian().day()));
+        return result;
     }
 
     /**
@@ -445,6 +581,11 @@ public final class MonthGrid {
             throw new InvalidGridConfigException(
                     "Invalid weekdayLang: \"" + lang + "\". Must be one of "
                             + new TreeSet<>(SUPPORTED_LANGS) + ".");
+        }
+        int adj = config.hijriAdjustment();
+        if (adj < -2 || adj > 2) {
+            throw new InvalidGridConfigException(
+                    "Invalid hijriAdjustment: " + adj + ". Must be an integer from -2 to 2.");
         }
     }
 

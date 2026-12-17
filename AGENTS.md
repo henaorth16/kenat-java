@@ -150,7 +150,7 @@ Types: see the "Core Types" table in `README.md` for the full type mapping.
 
 ## Migration status
 
-**Phase: COMPLETE — feature parity with `kenat` v4.x, 485 JUnit tests passing.**
+**Phase: COMPLETE — feature parity with `kenat` v4.x, 504 JUnit tests passing.**
 
 | Module | Status | Notes |
 |--------|--------|-------|
@@ -165,10 +165,11 @@ Types: see the "Core Types" table in `README.md` for the full type mapping.
 | geezConverter | ✅ Done | `GeezConverter` |
 | formatting | ✅ Done | `Formatting` |
 | bahireHasab | ✅ Done | `BahireHasab` |
-| holidays | ✅ Done | `Holidays` — Islamic dates via JDK `HijrahChronology` |
+| holidays | ✅ Done | `Holidays` — Islamic dates via the embedded Umm al-Qura table (`Hijri`), shared by every port |
+| hijri / observances | ✅ Done | `Hijri`, `HijriDate`, `Observances` (Muslim mode) |
 | fasting | ✅ Done | `Fasting` |
 | Time | ✅ Done | `EthiopianTime` |
-| MonthGrid | ✅ Done | Saints/nigs overlay, Jummah, `up()`/`down()` navigation |
+| MonthGrid | ✅ Done | Saints/nigs overlay, Jummah, Hijri dates + observances in Muslim mode, `up()`/`down()` navigation |
 | render/printMonthCalendarGrid | ✅ Done | `MonthCalendarPrinter` |
 | Kenat facade | ✅ Done | Includes distance helpers, `startOfMonth`/`endOfMonth`, `isLeapYear`, `weekday` |
 | nigs.json resource | ✅ Done | `lib/src/main/resources/kenat/nigs.json` + `OrthodoxCommemorations` |
@@ -179,17 +180,17 @@ Types: see the "Core Types" table in `README.md` for the full type mapping.
 These are intentional. Each is also noted in the Javadoc of the affected method and
 in the README's "Parity with the TypeScript library" section — keep all three in sync.
 
-1. **Islamic holiday dates** use the JDK's Umm al-Qura `HijrahChronology` rather than
-   ICU's astronomical `islamic` calendar (which is what `Intl.DateTimeFormat` gives the
-   TS library). Keeps the zero-dependency rule, is deterministic across JVMs, and matches
-   the observed civil dates. A confirmed observed date (`KenatConstants.CONFIRMED_ISLAMIC_HOLIDAYS`,
-   2018-2025) replaces the calculated one in every port; unconfirmed occurrences are tagged
-   `estimated`.
-2. **`getEthiopianNewYearForGregorian`** tests `gYear + 1` for leapness, not `gYear - 1`.
+1. **`getEthiopianNewYearForGregorian`** tests `gYear + 1` for leapness, not `gYear - 1`.
    The TS version is unused internally so its off-by-one is invisible there; here it is
    corrected so it agrees with `getGregorianDateOfEthiopianNewYear`.
-3. **Errors are exceptions**, not error objects with `toJSON()` — structured fields are
+2. **Errors are exceptions**, not error objects with `toJSON()` — structured fields are
    exposed as getters instead.
+
+Not a deviation: Hijri dates (and so Islamic holidays and Ramadan) come from the
+Umm al-Qura month table embedded in `Hijri.java`, the same table every port embeds, so
+all ports agree. Do not switch back to the JDK `HijrahChronology`. A confirmed observed
+date (`KenatConstants.CONFIRMED_ISLAMIC_HOLIDAYS`, 2018-2025) replaces the calculated
+one; unconfirmed occurrences are tagged `estimated`.
 
 ### Zero-dependency JSON
 

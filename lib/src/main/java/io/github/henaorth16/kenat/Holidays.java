@@ -2,11 +2,9 @@ package io.github.henaorth16.kenat;
 
 import io.github.henaorth16.kenat.exception.InvalidInputTypeException;
 
-import java.time.DateTimeException;
+import io.github.henaorth16.kenat.exception.KenatException;
+
 import java.time.LocalDate;
-import java.time.chrono.HijrahChronology;
-import java.time.chrono.HijrahDate;
-import java.time.temporal.ChronoField;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -223,51 +221,31 @@ public final class Holidays {
     // -----------------------------------------------------------------------
 
     /**
-     * Converts a Hijri date to its Gregorian equivalent using the JDK's built-in
-     * {@link HijrahChronology} (the Umm al-Qura calendar).
-     *
-     * <p><strong>Deviation from the TypeScript library:</strong> {@code holidays.ts}
-     * derives Hijri dates from {@code Intl.DateTimeFormat} with the
-     * {@code islamic} calendar, which in ICU is the <em>astronomical</em> variant
-     * and can land one day earlier than Umm al-Qura (e.g. 1 Shawwal 1445 —
-     * Eid al-Fitr — is 9 April 2024 under ICU but 10 April 2024 under Umm al-Qura,
-     * which is the date actually observed). The JDK calendar is used here because
-     * it is the tabulated civil calendar, needs no external dependency, and is
-     * deterministic across JVMs.
+     * Converts a Hijri date to its Gregorian equivalent using the Umm al-Qura
+     * calendar ({@link Hijri}), which is embedded identically in every Kenat port.
      *
      * @param hYear  Hijri year
      * @param hMonth Hijri month (1–12)
      * @param hDay   Hijri day (1–30)
-     * @return Gregorian equivalent, or {@code null} if the date is not
-     *         representable (outside the supported 1300–1600 AH range)
+     * @return Gregorian equivalent, or {@code null} if the Hijri date is invalid
      */
     static LocalDate hijriToGregorian(int hYear, int hMonth, int hDay) {
         try {
-            return LocalDate.from(HijrahChronology.INSTANCE.date(hYear, hMonth, hDay));
-        } catch (DateTimeException e) {
+            return Hijri.hijriToGregorian(hYear, hMonth, hDay);
+        } catch (KenatException e) {
             return null;
         }
     }
 
     /**
-     * Returns the Hijri year, month, and day for a Gregorian date.
-     * Needed to find the Hijri year that overlaps a given Ethiopian year.
+     * Returns the Umm al-Qura Hijri year, month, and day for a Gregorian date.
      *
      * @param date Gregorian date
-     * @return {@code int[3]}: {@code {hYear, hMonth, hDay}}, or {@code null} if the
-     *         date is outside the supported Hijri range
+     * @return {@code int[3]}: {@code {hYear, hMonth, hDay}}
      */
     static int[] gregorianToHijri(LocalDate date) {
-        try {
-            HijrahDate hd = HijrahDate.from(date);
-            return new int[]{
-                    hd.get(ChronoField.YEAR),
-                    hd.get(ChronoField.MONTH_OF_YEAR),
-                    hd.get(ChronoField.DAY_OF_MONTH)
-            };
-        } catch (DateTimeException e) {
-            return null;
-        }
+        HijriDate h = Hijri.gregorianToHijri(date);
+        return new int[]{h.year(), h.month(), h.day()};
     }
 
     // -----------------------------------------------------------------------
@@ -279,7 +257,7 @@ public final class Holidays {
      * the date comes from {@link KenatConstants#CONFIRMED_ISLAMIC_HOLIDAYS}
      * rather than from the calculation.
      */
-    private record IslamicOccurrence(EthiopianDate ethiopian, GregorianDate gregorian, boolean confirmed) {}
+    record IslamicOccurrence(EthiopianDate ethiopian, GregorianDate gregorian, boolean confirmed) {}
 
     /**
      * Genna stays on Julian December 25 (Gregorian January 7). After a leap
@@ -296,13 +274,13 @@ public final class Holidays {
     /**
      * Finds every occurrence of an Islamic holiday in an Ethiopian year.
      *
-     * <p>Dates come from the Umm al-Qura calendar ({@link HijrahChronology}).
+     * <p>Dates come from the Umm al-Qura calendar ({@link Hijri}).
      * When Ethiopia's observed date for that occurrence is known
      * ({@link KenatConstants#CONFIRMED_ISLAMIC_HOLIDAYS}) and lies within three
      * days of the calculated one, it replaces it; otherwise the occurrence is
      * unconfirmed (tagged {@link HolidayTags#ESTIMATED}).
      */
-    private static List<IslamicOccurrence> findIslamicOccurrences(int ethYear, String holidayKey) {
+    static List<IslamicOccurrence> findIslamicOccurrences(int ethYear, String holidayKey) {
         int[] hijri = ISLAMIC_HIJRI_DATES.get(holidayKey);
         List<LocalDate> confirmedDates =
                 KenatConstants.CONFIRMED_ISLAMIC_HOLIDAYS.getOrDefault(holidayKey, List.of());
@@ -388,51 +366,37 @@ public final class Holidays {
     }
 
     /**
-     * Finds the start and end dates of a specific Hijri month that overlaps with
-     * the given Ethiopian year.
+     * Finds the start and end dates of a specific Hijri (Umm al-Qura) month that
+     * overlaps the given Ethiopian year.
      * Mirrors {@code findHijriMonthRanges} in {@code holidays.ts}.
      *
      * @param ethYear    Ethiopian year
      * @param hijriMonth Hijri month (1–12), e.g. 9 = Ramadan
-     * @return list of {@link DateRange} records (usually 1–2 entries)
+     * @return list of {@link DateRange} records in date order (usually 1–2 entries)
      */
     public static List<DateRange> findHijriMonthRanges(int ethYear, int hijriMonth) {
-        GregorianDate ethStart = Conversions.toGC(ethYear, 1, 1);
-        GregorianDate ethEnd   = Conversions.toGC(ethYear, 13,
-                EthiopianCalendarUtils.getEthiopianDaysInMonth(ethYear, 13));
+        return findHijriMonthRanges(ethYear, hijriMonth, 0);
+    }
+
+    /**
+     * {@link #findHijriMonthRanges(int, int)} with a Hijri day adjustment.
+     *
+     * @param ethYear    Ethiopian year
+     * @param hijriMonth Hijri month (1–12)
+     * @param adjustment Hijri day adjustment, -2..2 (see {@link Hijri})
+     * @return list of {@link DateRange} records in date order
+     */
+    public static List<DateRange> findHijriMonthRanges(int ethYear, int hijriMonth, int adjustment) {
+        LocalDate ethStart = EthiopianCalendarUtils.ethiopianNewYearDate(ethYear);
+        LocalDate ethEnd   = EthiopianCalendarUtils.ethiopianNewYearDate(ethYear + 1).minusDays(1);
+        int firstYear = Hijri.gregorianToHijri(ethStart, adjustment).year();
 
         List<DateRange> ranges = new ArrayList<>();
-        Set<String> seen = new LinkedHashSet<>();
-
-        for (int gYear = ethStart.year(); gYear <= ethEnd.year(); gYear++) {
-            int[] hNow = gregorianToHijri(LocalDate.of(gYear, 1, 1));
-            if (hNow == null) continue;
-            for (int hYear = hNow[0] - 1; hYear <= hNow[0] + 1; hYear++) {
-                LocalDate startGrg = hijriToGregorian(hYear, hijriMonth, 1);
-                if (startGrg == null) continue;
-
-                int nextMonth = (hijriMonth == 12) ? 1 : hijriMonth + 1;
-                int nextYear  = (hijriMonth == 12) ? hYear + 1 : hYear;
-                LocalDate nextMonthFirst = hijriToGregorian(nextYear, nextMonth, 1);
-                if (nextMonthFirst == null) continue;
-                LocalDate endGrg = nextMonthFirst.minusDays(1);
-
-                EthiopianDate startEC, endEC;
-                try {
-                    startEC = Conversions.toEC(startGrg);
-                    endEC   = Conversions.toEC(endGrg);
-                } catch (Exception e) {
-                    continue;
-                }
-
-                if (startEC.year() != ethYear && endEC.year() != ethYear) continue;
-
-                String key = startEC.year() + "/" + startEC.month() + "/" + startEC.day();
-                if (!seen.contains(key)) {
-                    seen.add(key);
-                    ranges.add(new DateRange(startEC, endEC));
-                }
-            }
+        for (int hYear = firstYear - 1; hYear <= firstYear + 1; hYear++) {
+            LocalDate start = Hijri.hijriToGregorian(hYear, hijriMonth, 1, adjustment);
+            LocalDate end   = start.plusDays(Hijri.hijriMonthLength(hYear, hijriMonth) - 1);
+            if (end.isBefore(ethStart) || start.isAfter(ethEnd)) continue;
+            ranges.add(new DateRange(Conversions.toEC(start), Conversions.toEC(end)));
         }
         return ranges;
     }

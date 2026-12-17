@@ -131,23 +131,33 @@ class AccuracyImprovementsTest {
     }
 
     @Test
-    void timketOnWednesdayOrFridayMovesTheFastToGahad() {
+    void timketOnWednesdayOrFridayIsNotAWeeklyFastDay() {
         List<Integer> years = yearsWhere(5, 11, Set.of(3, 5));
         assertFalse(years.isEmpty());
         for (int year : years) {
             assertFalse(Fasting.isTsomeDihnetFastDay(new EthiopianDate(year, 5, 11)), "Timket " + year);
-            DateRange period = Fasting.getFastingPeriod(FastingKeys.GAHAD, year).orElseThrow();
-            assertEquals(new EthiopianDate(year, 5, 10), period.start());
-            assertEquals(new EthiopianDate(year, 5, 10), period.end());
-            assertEquals(List.of(10), Fasting.getFastingDays(FastingKeys.GAHAD, year, 5));
         }
     }
 
     @Test
-    void noGahadWhenTimketIsNotOnWednesdayOrFriday() {
-        for (int year : yearsWhere(5, 11, Set.of(0, 1, 2, 4, 6))) {
-            assertTrue(Fasting.getFastingPeriod(FastingKeys.GAHAD, year).isEmpty(), "Gahad " + year);
-            assertEquals(List.of(), Fasting.getFastingDays(FastingKeys.GAHAD, year, 5));
+    void meskelOnWednesdayOrFridayIsNotAWeeklyFastDay() {
+        List<Integer> years = yearsWhere(1, 17, Set.of(3, 5));
+        assertFalse(years.isEmpty());
+        for (int year : years) {
+            assertFalse(Fasting.isTsomeDihnetFastDay(new EthiopianDate(year, 1, 17)), "Meskel " + year);
+        }
+    }
+
+    @Test
+    void gahadIsTheEveOfTimketAndGennaEveryYear() {
+        for (int year = 1990; year < 2060; year++) {
+            DateRange period = Fasting.getFastingPeriod(FastingKeys.GAHAD, year).orElseThrow();
+            assertEquals(new EthiopianDate(year, 5, 10), period.start());
+            assertEquals(new EthiopianDate(year, 5, 10), period.end());
+            assertEquals(List.of(10), Fasting.getFastingDays(FastingKeys.GAHAD, year, 5));
+            int gennaEve = year % 4 == 0 ? 27 : 28;
+            assertEquals(new EthiopianDate(year, 4, gennaEve),
+                    Fasting.getFastingPeriod(FastingKeys.GAHAD_GENNA, year).orElseThrow().start(), "Genna eve " + year);
         }
     }
 
@@ -167,10 +177,11 @@ class AccuracyImprovementsTest {
 
     @Test
     void gahadHasFastingInfo() {
-        int year = yearsWhere(5, 11, Set.of(3, 5)).get(0);
-        Fasting.FastingInfoResult info = Fasting.getFastingInfo(FastingKeys.GAHAD, year, "english").orElseThrow();
+        Fasting.FastingInfoResult info = Fasting.getFastingInfo(FastingKeys.GAHAD, 2018, "english").orElseThrow();
         assertTrue(info.name().startsWith("Gahad"));
-        assertEquals(new EthiopianDate(year, 5, 10), info.period().start());
+        assertEquals(new EthiopianDate(2018, 5, 10), info.period().start());
+        assertTrue(Fasting.getFastingInfo(FastingKeys.GAHAD_GENNA, 2018, "english").orElseThrow()
+                .name().startsWith("Gahad"));
     }
 
     @Test
@@ -242,5 +253,206 @@ class AccuracyImprovementsTest {
         assertEquals(21, Kenat.distanceToHoliday("gena", Kenat.HolidayDirection.FUTURE, days, today).totalDays());
         assertEquals(21, Kenat.distanceToHoliday("gena", Kenat.HolidayDirection.AUTO, days, today).totalDays());
         assertEquals(81, Kenat.distanceToHoliday("meskel", Kenat.HolidayDirection.PAST, days, today).totalDays());
+    }
+
+    // --- Hijri calendar, observances and Muslim mode ---------------------------
+
+    private static LocalDate local(GregorianDate g) {
+        return LocalDate.of(g.year(), g.month(), g.day());
+    }
+
+    @Test
+    void toHijriAndFromHijri() {
+        // 17 December 2026 = Tahsas 8, 2019 = 8 Rajab 1448 (Umm al-Qura).
+        assertEquals(new HijriDate(1448, 7, 8), Hijri.toHijri(2019, 4, 8));
+        assertEquals(new EthiopianDate(2019, 4, 8), Hijri.fromHijri(1448, 7, 8));
+        assertEquals(new HijriDate(1448, 7, 7), Hijri.toHijri(2019, 4, 8, -1));
+        assertEquals(new EthiopianDate(2019, 4, 8), Hijri.fromHijri(1448, 7, 7, -1));
+        assertEquals("1 Ramadan 1447 AH", Hijri.formatHijri(new HijriDate(1447, 9, 1), "english"));
+        assertEquals("ረመዳን 1 1447", Hijri.formatHijri(new HijriDate(1447, 9, 1), "amharic"));
+        assertEquals("1 رمضان 1447 هـ", Hijri.formatHijri(new HijriDate(1447, 9, 1), "arabic"));
+        assertEquals("Rajab", Hijri.hijriMonthName(7, "english"));
+        assertEquals(new EthiopianDate(2018, 6, 11), Hijri.fromHijri(1447, 9, 1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {3, -3, 5})
+    void hijriAdjustmentIsValidated(int adjustment) {
+        assertThrows(io.github.henaorth16.kenat.exception.InvalidInputTypeException.class,
+                () -> Hijri.toHijri(2019, 4, 8, adjustment));
+        assertThrows(io.github.henaorth16.kenat.exception.InvalidInputTypeException.class,
+                () -> Hijri.hijriToGregorian(1447, 9, 1, adjustment));
+    }
+
+    @Test
+    void invalidHijriDate() {
+        Class<io.github.henaorth16.kenat.exception.KenatException> kenatError =
+                io.github.henaorth16.kenat.exception.KenatException.class;
+        assertThrows(kenatError, () -> Hijri.hijriToGregorian(1447, 13, 1));
+        assertThrows(kenatError, () -> Hijri.hijriToGregorian(1447, 9, 31));
+        assertThrows(kenatError, () -> Hijri.hijriToGregorian(0, 1, 1));
+    }
+
+    @Test
+    void hijriOutsideUmmAlQuraRangeRoundTrips() {
+        for (int year : new int[]{1200, 1320, 1600}) {
+            for (int month : new int[]{1, 6, 12}) {
+                LocalDate g = Hijri.hijriToGregorian(year, month, 1);
+                assertEquals(new HijriDate(year, month, 1), Hijri.gregorianToHijri(g), year + "/" + month);
+            }
+        }
+    }
+
+    @Test
+    void islamicObservances2018() {
+        java.util.Map<String, Observances.IslamicObservance> obs = new java.util.HashMap<>();
+        for (Observances.IslamicObservance o : Observances.getIslamicObservances(2018, null, "english", 0)) {
+            if (!o.kind().equals(Observances.KIND_FAST)) obs.put(o.key(), o);
+        }
+        java.util.function.Function<String, LocalDate> g = key -> local(obs.get(key).gregorian());
+        assertEquals(LocalDate.of(2026, 2, 18), g.apply("ramadanStart"));
+        // Ramadan ends the day before Eid al-Fitr; Arafah is the day before Eid al-Adha.
+        LocalDate eidFitr = local(Holidays.getHoliday("eidFitr", 2018).gregorian());
+        LocalDate eidAdha = local(Holidays.getHoliday("eidAdha", 2018).gregorian());
+        assertEquals(eidFitr.minusDays(1), g.apply("ramadanEnd"));
+        assertEquals(eidFitr.plusDays(1), g.apply("shawwalSixStart"));
+        assertEquals(eidFitr.plusDays(6), g.apply("shawwalSixEnd"));
+        assertEquals(eidAdha.minusDays(1), g.apply("arafah"));
+        assertEquals(eidAdha.minusDays(9), g.apply("dhulHijjahStart"));
+        assertEquals(eidAdha, g.apply("dhulHijjahEnd"));
+        assertEquals(9, obs.get("laylatAlQadr").hijri().month());
+        assertEquals(27, obs.get("laylatAlQadr").hijri().day());
+        assertEquals(new HijriDate(1448, 1, 1), obs.get("islamicNewYear").hijri());
+        assertEquals("Ramadan begins", obs.get("ramadanStart").name());
+        assertEquals(Observances.KIND_START, obs.get("ramadanStart").kind());
+        assertEquals(Observances.KIND_END, obs.get("ramadanEnd").kind());
+    }
+
+    @Test
+    void sunnahFastsSkipRamadanEidAndTashriq() {
+        List<Observances.IslamicObservance> fasts = Observances.getIslamicObservances(2018, null, "english", 0).stream()
+                .filter(o -> o.key().equals("ayyamAlBid") || o.key().equals("mondayThursdayFast"))
+                .toList();
+        assertFalse(fasts.isEmpty());
+        LocalDate eidFitr = local(Holidays.getHoliday("eidFitr", 2018).gregorian());
+        LocalDate eidAdha = local(Holidays.getHoliday("eidAdha", 2018).gregorian());
+        Set<LocalDate> blocked = Set.of(eidFitr, eidAdha, eidAdha.plusDays(1), eidAdha.plusDays(2), eidAdha.plusDays(3));
+        for (Observances.IslamicObservance o : fasts) {
+            assertNotEquals(9, o.hijri().month());
+            assertFalse(blocked.contains(local(o.gregorian())), o.toString());
+            assertTrue(o.tags().contains(HolidayTags.SUNNAH_FAST));
+        }
+    }
+
+    @Test
+    void observancesAreSortedByDateThenKey() {
+        List<Observances.IslamicObservance> all = Observances.getIslamicObservances(2018, null, "english", 0);
+        for (int i = 1; i < all.size(); i++) {
+            LocalDate a = local(all.get(i - 1).gregorian());
+            LocalDate b = local(all.get(i).gregorian());
+            assertTrue(a.isBefore(b) || (a.equals(b) && all.get(i - 1).key().compareTo(all.get(i).key()) < 0));
+        }
+    }
+
+    private static MonthGrid.MonthGridConfig muslimConfig(int year, int month) {
+        return new MonthGrid.MonthGridConfig(year, month, 1, false, "english", null, "muslim", false);
+    }
+
+    private static java.util.Map<Integer, MonthGrid.MonthGridDay> byDay(MonthGrid.MonthGridResult grid) {
+        java.util.Map<Integer, MonthGrid.MonthGridDay> map = new java.util.HashMap<>();
+        for (MonthGrid.MonthGridDay d : grid.days()) {
+            if (d != null) map.put(Integer.parseInt(d.ethiopian().day()), d);
+        }
+        return map;
+    }
+
+    @Test
+    void muslimModeGridShowsHijriAndObservances() {
+        MonthGrid.MonthGridResult grid = MonthGrid.create(muslimConfig(2018, 7));
+        assertEquals(List.of(9, 10), grid.hijriMonths().stream().map(MonthGrid.HijriMonth::month).toList());
+        java.util.Map<Integer, MonthGrid.MonthGridDay> days = byDay(grid);
+        assertTrue(days.values().stream().allMatch(d -> d.hijri() != null));
+        assertEquals(1, days.get(11).hijri().day());
+        assertEquals("Shawwal", days.get(11).hijri().monthName());
+        List<String> keys11 = days.get(11).holidays().stream().map(Holiday::key).toList();
+        assertTrue(keys11.containsAll(List.of("eidFitr", "jummah")), keys11.toString());
+        assertTrue(days.get(10).holidays().stream().anyMatch(h -> h.key().equals("ramadanEnd")));
+        // up()/down() keep the Muslim-mode settings
+        assertNotNull(grid.up().hijriMonths());
+        assertEquals(muslimConfig(2018, 7).withHijriAdjustment(1).withYearMonth(2018, 8),
+                MonthGrid.create(muslimConfig(2018, 7).withHijriAdjustment(1)).up().config());
+    }
+
+    @Test
+    void gridHijriAdjustmentMovesLabelsAndEstimatedEid() {
+        MonthGrid.MonthGridResult base  = MonthGrid.create(muslimConfig(2018, 7));
+        MonthGrid.MonthGridResult later = MonthGrid.create(muslimConfig(2018, 7).withHijriAdjustment(-1));
+        java.util.function.Function<MonthGrid.MonthGridResult, List<Integer>> eidDay = grid -> grid.days().stream()
+                .filter(d -> d != null && d.holidays().stream().anyMatch(h -> h.key().equals("eidFitr")))
+                .map(d -> Integer.parseInt(d.ethiopian().day()))
+                .toList();
+        assertEquals(List.of(11), eidDay.apply(base));
+        assertEquals(List.of(12), eidDay.apply(later)); // estimated (2026) Eid moves one day later
+        assertEquals(byDay(base).get(1).hijri().day() - 1, byDay(later).get(1).hijri().day());
+    }
+
+    @Test
+    void otherModesHaveNoHijriUnlessAsked() {
+        MonthGrid.MonthGridResult christian = MonthGrid.create(
+                new MonthGrid.MonthGridConfig(2018, 7, 1, false, "english", null, "christian", false));
+        assertNull(christian.hijriMonths());
+        assertTrue(christian.days().stream().allMatch(d -> d == null || d.hijri() == null));
+        MonthGrid.MonthGridResult shown = MonthGrid.create(new MonthGrid.MonthGridConfig(2018, 7).withShowHijri(true));
+        assertNotNull(shown.hijriMonths());
+        MonthGrid.MonthGridResult hidden = MonthGrid.create(muslimConfig(2018, 7).withShowHijri(false));
+        assertNull(hidden.hijriMonths());
+    }
+
+    @Test
+    void invalidHijriAdjustmentInGrid() {
+        assertThrows(io.github.henaorth16.kenat.exception.InvalidGridConfigException.class,
+                () -> MonthGrid.create(muslimConfig(2018, 7).withHijriAdjustment(5)));
+    }
+
+    @Test
+    void islamicHolidaysUseUmmAlQura() {
+        // Unconfirmed years use the Umm al-Qura date: 1 Shawwal 1451 and 10 Dhu al-Hijjah 1451.
+        LocalDate fitr = Hijri.hijriToGregorian(1451, 10, 1);
+        Holiday h = Holidays.getHolidaysForYear(Conversions.toEC(fitr).year(), "english").stream()
+                .filter(x -> x.key().equals("eidFitr") && local(x.gregorian()).equals(fitr))
+                .findFirst().orElseThrow();
+        assertTrue(h.hasTag(HolidayTags.ESTIMATED));
+        DateRange ramadan = Fasting.getFastingPeriod(FastingKeys.RAMADAN, 2018).orElseThrow();
+        assertEquals(Conversions.toEC(LocalDate.of(2026, 2, 18)), ramadan.start());
+    }
+
+    // --- New Orthodox fasts ------------------------------------------------------
+
+    @Test
+    void lentPartsCoverGreatLent() {
+        DateRange lent    = Fasting.getFastingPeriod(FastingKeys.ABIY_TSOME, 2018).orElseThrow();
+        DateRange hirkal  = Fasting.getFastingPeriod(FastingKeys.TSOME_HIRKAL, 2018).orElseThrow();
+        DateRange arba    = Fasting.getFastingPeriod(FastingKeys.TSOME_ARBA, 2018).orElseThrow();
+        DateRange himamat = Fasting.getFastingPeriod(FastingKeys.HIMAMAT, 2018).orElseThrow();
+        assertEquals(lent.start(), hirkal.start());
+        assertEquals(lent.end(), himamat.end());
+        assertEquals(List.of(8, 40, 7), java.util.stream.Stream.of(hirkal, arba, himamat)
+                .map(p -> DayArithmetic.diffInDays(p.end(), p.start()) + 1).toList());
+        assertEquals(arba.start(), DayArithmetic.addDays(hirkal.end(), 1));
+        assertEquals(himamat.start(), DayArithmetic.addDays(arba.end(), 1));
+        assertEquals(BahireHasab.getBahireHasab(2018).movableFeasts().get("hosanna").ethiopian(), himamat.start());
+    }
+
+    @Test
+    void filsetaAndTsomeTsige() {
+        assertEquals(new EthiopianDate(2018, 12, 15),
+                Fasting.getFastingPeriod(FastingKeys.FILSETA, 2018).orElseThrow().end());
+        DateRange tsige = Fasting.getFastingPeriod(FastingKeys.TSOME_TSIGE, 2018).orElseThrow();
+        assertEquals(new DateRange(new EthiopianDate(2018, 1, 26), new EthiopianDate(2018, 3, 6)), tsige);
+        assertEquals(IntStream.rangeClosed(1, 30).boxed().toList(),
+                Fasting.getFastingDays(FastingKeys.TSOME_TSIGE, 2018, 2));
+        assertEquals(List.of(26, 27, 28, 29, 30), Fasting.getFastingDays(FastingKeys.TSOME_TSIGE, 2018, 1));
+        assertTrue(Fasting.getFastingInfo(FastingKeys.TSOME_TSIGE, 2018, "english").orElseThrow()
+                .tags().contains(HolidayTags.OPTIONAL));
     }
 }

@@ -149,10 +149,58 @@ class SharedReferenceDataTest {
             assertEquals(eth(f.get("tsomeHawaryatEnd")),
                     Fasting.getFastingPeriod(FastingKeys.TSOME_HAWARYAT, y).orElseThrow().end(), msg);
 
-            EthiopianDate gahad = Fasting.getFastingPeriod(FastingKeys.GAHAD, y)
-                    .map(DateRange::start).orElse(null);
-            assertEquals(f.get("gahad") == null ? null : eth(f.get("gahad")), gahad, msg);
+            for (String[] k : new String[][]{
+                    {FastingKeys.TSOME_HIRKAL, "tsomeHirkal"},
+                    {FastingKeys.TSOME_ARBA, "tsomeArba"},
+                    {FastingKeys.HIMAMAT, "himamat"}}) {
+                DateRange p = Fasting.getFastingPeriod(k[0], y).orElseThrow();
+                List<Object> exp = list(f.get(k[1]));
+                assertEquals(List.of(greg(exp.get(0)), greg(exp.get(1))),
+                        List.of(Conversions.toGC(p.start()), Conversions.toGC(p.end())), msg + " " + k[1]);
+            }
+            for (String[] k : new String[][]{
+                    {FastingKeys.FILSETA, "filseta"},
+                    {FastingKeys.TSOME_TSIGE, "tsomeTsige"}}) {
+                DateRange p = Fasting.getFastingPeriod(k[0], y).orElseThrow();
+                List<Object> exp = list(f.get(k[1]));
+                assertEquals(eth(exp.get(0)), p.start(), msg + " " + k[1]);
+                assertEquals(eth(exp.get(1)), p.end(), msg + " " + k[1]);
+            }
+            assertEquals(eth(f.get("gahad")),
+                    Fasting.getFastingPeriod(FastingKeys.GAHAD, y).orElseThrow().start(), msg);
+            assertEquals(eth(f.get("gahadGenna")),
+                    Fasting.getFastingPeriod(FastingKeys.GAHAD_GENNA, y).orElseThrow().start(), msg);
         }
+    }
+
+    @Test
+    void hijriDates() {
+        for (Object c : list(DATA.get("hijri"))) {
+            Map<String, Object> m = obj(c);
+            LocalDate g = LocalDate.parse((String) m.get("gregorian"));
+            List<Object> h = list(m.get("hijri"));
+            HijriDate expected = new HijriDate(num(h.get(0)), num(h.get(1)), num(h.get(2)));
+            assertEquals(expected, Hijri.gregorianToHijri(g), m.toString());
+            assertEquals(g, Hijri.hijriToGregorian(expected), m.toString());
+        }
+    }
+
+    @Test
+    void ramadanStartObservance() {
+        int checked = 0;
+        for (Map.Entry<String, Object> e : obj(DATA.get("ramadanStarts")).entrySet()) {
+            int hijriYear = Integer.parseInt(e.getKey());
+            if (hijriYear < 1424 || hijriYear > 1495) continue;
+            GregorianDate g = greg(e.getValue());
+            int year = Conversions.toEC(g.year(), g.month(), g.day()).year();
+            List<GregorianDate> starts = Observances.getIslamicObservances(year, null, "english", 0).stream()
+                    .filter(o -> o.key().equals("ramadanStart"))
+                    .map(Observances.IslamicObservance::gregorian)
+                    .toList();
+            assertTrue(starts.contains(g), e.getKey() + " " + e.getValue() + " not in " + starts);
+            checked++;
+        }
+        assertEquals(72, checked);
     }
 
     @Test

@@ -29,6 +29,9 @@ class ConstantsTest {
         assertEquals("state",     HolidayTags.STATE);
         assertEquals("cultural",  HolidayTags.CULTURAL);
         assertEquals("estimated", HolidayTags.ESTIMATED);
+        assertEquals("observance", HolidayTags.OBSERVANCE);
+        assertEquals("sunnah-fast", HolidayTags.SUNNAH_FAST);
+        assertEquals("optional",  HolidayTags.OPTIONAL);
         assertEquals("other",     HolidayTags.OTHER);
     }
 
@@ -46,6 +49,11 @@ class ConstantsTest {
         assertEquals("RAMADAN",        FastingKeys.RAMADAN);
         assertEquals("TSOME_DIHENET",  FastingKeys.TSOME_DIHENET);
         assertEquals("GAHAD",          FastingKeys.GAHAD);
+        assertEquals("GAHAD_GENNA",    FastingKeys.GAHAD_GENNA);
+        assertEquals("TSOME_HIRKAL",   FastingKeys.TSOME_HIRKAL);
+        assertEquals("TSOME_ARBA",     FastingKeys.TSOME_ARBA);
+        assertEquals("HIMAMAT",        FastingKeys.HIMAMAT);
+        assertEquals("TSOME_TSIGE",    FastingKeys.TSOME_TSIGE);
     }
 
     // -----------------------------------------------------------------------
@@ -261,7 +269,7 @@ class ConstantsTest {
 
     @Test
     void fastingInfoSize() {
-        assertEquals(8, KenatConstants.FASTING_INFO.size());
+        assertEquals(13, KenatConstants.FASTING_INFO.size());
     }
 
     @Test

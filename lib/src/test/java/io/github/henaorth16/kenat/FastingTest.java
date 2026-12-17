@@ -52,7 +52,7 @@ class FastingTest {
         void filsetaIsFixed() {
             DateRange period = Fasting.getFastingPeriod(FastingKeys.FILSETA, YEAR).orElseThrow();
             assertEquals(new EthiopianDate(2016, 12, 1), period.start());
-            assertEquals(new EthiopianDate(2016, 12, 14), period.end());
+            assertEquals(new EthiopianDate(2016, 12, 15), period.end());
         }
     }
 
@@ -129,7 +129,7 @@ class FastingTest {
             assertEquals(FastingKeys.FILSETA, info.key());
             assertEquals("ፍልሰታ", info.name());
             assertEquals(new EthiopianDate(2016, 12, 1), info.period().start());
-            assertEquals(new EthiopianDate(2016, 12, 14), info.period().end());
+            assertEquals(new EthiopianDate(2016, 12, 15), info.period().end());
         }
 
         @Test
@@ -216,9 +216,9 @@ class FastingTest {
         @Test
         void wholePeriodMonthReturnsTheIntersection() {
             List<Integer> days = Fasting.getFastingDays(FastingKeys.FILSETA, YEAR, 12);
-            assertEquals(14, days.size());
+            assertEquals(15, days.size());
             assertEquals(1, days.get(0));
-            assertEquals(14, days.get(days.size() - 1));
+            assertEquals(15, days.get(days.size() - 1));
         }
 
         @Test
