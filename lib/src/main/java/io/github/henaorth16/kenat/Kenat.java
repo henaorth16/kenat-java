@@ -2,6 +2,7 @@ package io.github.henaorth16.kenat;
 
 import io.github.henaorth16.kenat.exception.InvalidDateFormatException;
 import io.github.henaorth16.kenat.exception.InvalidEthiopianDateException;
+import io.github.henaorth16.kenat.exception.KenatException;
 import io.github.henaorth16.kenat.exception.UnknownHolidayException;
 import io.github.henaorth16.kenat.exception.UnrecognizedInputException;
 
@@ -670,12 +671,27 @@ public final class Kenat {
      * @param direction  which occurrence to measure against
      * @param units      units to include; {@code null} for all three
      * @return the breakdown
-     * @throws UnknownHolidayException if the key resolves to no occurrence at all
+     * @throws UnknownHolidayException if the key is not a known holiday
+     * @throws KenatException if the holiday has no occurrence in the requested
+     *         direction within {@value #HOLIDAY_SEARCH_YEARS} years (e.g.
+     *         {@code dergDownfall}, which only exists in 1984–2016, has no
+     *         upcoming occurrence)
      */
     public static DiffBreakdown distanceToHoliday(String holidayKey,
                                                    HolidayDirection direction,
                                                    Set<DiffUnit> units) {
-        Kenat today = Kenat.now();
+        return distanceToHoliday(holidayKey, direction, units, Kenat.now());
+    }
+
+    /**
+     * {@link #distanceToHoliday(String, HolidayDirection, Set)} measured from
+     * {@code today} instead of the system clock (used by tests).
+     */
+    static DiffBreakdown distanceToHoliday(String holidayKey, HolidayDirection direction,
+                                           Set<DiffUnit> units, Kenat today) {
+        if (holidayKey == null || !KenatConstants.HOLIDAY_INFO.containsKey(holidayKey)) {
+            throw new UnknownHolidayException(holidayKey);
+        }
         EthiopianDate ref = today.getEthiopian();
         Kenat next = holidayOccurrence(holidayKey, ref, true);
         Kenat prev = holidayOccurrence(holidayKey, ref, false);
@@ -685,11 +701,23 @@ public final class Kenat {
             case PAST   -> prev;
             case FUTURE -> next;
             case AUTO   -> {
+                // Whichever existing occurrence is closer (ties go to the next one).
+                if (next == null) yield prev;
+                if (prev == null) yield next;
                 int dNext = Math.abs(DayArithmetic.diffInDays(next.getEthiopian(), ref));
                 int dPrev = Math.abs(DayArithmetic.diffInDays(prev.getEthiopian(), ref));
                 yield dNext <= dPrev ? next : prev;
             }
         };
+        if (target == null) {
+            String when = switch (dir) {
+                case PAST   -> "past ";
+                case FUTURE -> "upcoming ";
+                case AUTO   -> "";
+            };
+            throw new KenatException("No " + when + "occurrence of holiday '" + holidayKey
+                    + "' within " + HOLIDAY_SEARCH_YEARS + " years of today.");
+        }
         return today.distanceTo(target, units);
     }
 
@@ -753,28 +781,38 @@ public final class Kenat {
         return amount == 1 ? singular : singular + "s";
     }
 
+    /** How many years {@link #holidayOccurrence} searches beyond the neighbouring years. */
+    private static final int HOLIDAY_SEARCH_YEARS = 200;
+
     /**
-     * Finds the holiday occurrence nearest to {@code ref} in the requested
-     * direction, looking at the previous, current, and next Ethiopian year.
-     * Mirrors {@code Kenat._getHolidayOccurrence} in {@code Kenat.ts}.
+     * Finds the nearest occurrence of a holiday on or after ({@code future}) or
+     * on or before {@code ref}, or {@code null} if there is none.
+     *
+     * <p>Looks at the previous, current and next Ethiopian year first, then
+     * further out one year at a time in the requested direction (up to
+     * {@value #HOLIDAY_SEARCH_YEARS} years), so holidays that only existed in
+     * some years (e.g. {@code dergDownfall}, 1984–2016) are still found.
      */
     private static Kenat holidayOccurrence(String holidayKey, EthiopianDate ref, boolean future) {
-        List<Kenat> candidates = new ArrayList<>(3);
-        for (int year = ref.year() - 1; year <= ref.year() + 1; year++) {
-            Holiday h = Holidays.getHoliday(holidayKey, year);
-            if (h != null) candidates.add(new Kenat(h.ethiopian()));
-        }
-        if (candidates.isEmpty()) throw new UnknownHolidayException(holidayKey);
-
         Comparator<Kenat> byDistance = Comparator.comparingInt(
                 k -> Math.abs(DayArithmetic.diffInDays(k.getEthiopian(), ref)));
+        int step = future ? 1 : -1;
 
-        return candidates.stream()
-                .filter(c -> future
-                        ? DayArithmetic.diffInDays(c.getEthiopian(), ref) >= 0
-                        : DayArithmetic.diffInDays(c.getEthiopian(), ref) <= 0)
-                .min(byDistance)
-                .orElseGet(() -> candidates.stream().min(byDistance).orElseThrow());
+        for (int offset = 0; offset <= HOLIDAY_SEARCH_YEARS; offset++) {
+            int[] years = offset == 0
+                    ? new int[]{ref.year() - 1, ref.year(), ref.year() + 1}
+                    : new int[]{ref.year() + step * (offset + 1)};
+            List<Kenat> matches = new ArrayList<>(3);
+            for (int year : years) {
+                Holiday h = Holidays.getHoliday(holidayKey, year);
+                if (h == null) continue;
+                Kenat candidate = new Kenat(h.ethiopian());
+                int dist = DayArithmetic.diffInDays(candidate.getEthiopian(), ref);
+                if (future ? dist >= 0 : dist <= 0) matches.add(candidate);
+            }
+            if (!matches.isEmpty()) return matches.stream().min(byDistance).orElseThrow();
+        }
+        return null;
     }
 
     // -----------------------------------------------------------------------

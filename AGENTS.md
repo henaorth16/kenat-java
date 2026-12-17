@@ -150,7 +150,7 @@ Types: see the "Core Types" table in `README.md` for the full type mapping.
 
 ## Migration status
 
-**Phase: COMPLETE — feature parity with `kenat` v4.x, 483 JUnit tests passing.**
+**Phase: COMPLETE — feature parity with `kenat` v4.x, 485 JUnit tests passing.**
 
 | Module | Status | Notes |
 |--------|--------|-------|

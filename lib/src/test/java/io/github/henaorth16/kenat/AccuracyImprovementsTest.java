@@ -212,4 +212,35 @@ class AccuracyImprovementsTest {
         assertThrows(io.github.henaorth16.kenat.exception.InvalidGregorianDateException.class,
                 () -> Conversions.toEC(eraStart.minusDays(1)));
     }
+
+    // --- Distance to holidays that only existed in some years ----------------
+
+    @Test
+    void distanceToAHolidayOutsideItsYears() {
+        // Pretend today is Tahsas 8, 2019 (17 December 2026): the last Downfall of
+        // the Derg holiday was Ginbot 20, 2016 (28 May 2024), 933 days earlier.
+        Kenat today = new Kenat(new EthiopianDate(2019, 4, 8));
+        assertEquals(new GregorianDate(2026, 12, 17), today.getGregorian());
+        Set<DiffUnit> days = java.util.EnumSet.of(DiffUnit.DAYS);
+
+        assertEquals(933, Kenat.distanceToHoliday("dergDownfall", Kenat.HolidayDirection.PAST, days, today).totalDays());
+        assertEquals(933, Kenat.distanceToHoliday("dergDownfall", Kenat.HolidayDirection.AUTO, days, today).totalDays());
+        io.github.henaorth16.kenat.exception.KenatException e = assertThrows(
+                io.github.henaorth16.kenat.exception.KenatException.class,
+                () -> Kenat.distanceToHoliday("dergDownfall", Kenat.HolidayDirection.FUTURE, days, today));
+        assertFalse(e instanceof io.github.henaorth16.kenat.exception.UnknownHolidayException);
+        assertTrue(e.getMessage().contains("No upcoming occurrence of holiday 'dergDownfall' within 200 years"));
+        assertThrows(io.github.henaorth16.kenat.exception.UnknownHolidayException.class,
+                () -> Kenat.distanceToHoliday("notAHoliday", Kenat.HolidayDirection.AUTO, null, today));
+    }
+
+    @Test
+    void distanceToNormalHolidaysIsUnchanged() {
+        Kenat today = new Kenat(new EthiopianDate(2019, 4, 8));
+        Set<DiffUnit> days = java.util.EnumSet.of(DiffUnit.DAYS);
+        // Genna 2019 is Tahsas 29: 21 days ahead; Meskel 2019 (Meskerem 17) was 81 days ago.
+        assertEquals(21, Kenat.distanceToHoliday("gena", Kenat.HolidayDirection.FUTURE, days, today).totalDays());
+        assertEquals(21, Kenat.distanceToHoliday("gena", Kenat.HolidayDirection.AUTO, days, today).totalDays());
+        assertEquals(81, Kenat.distanceToHoliday("meskel", Kenat.HolidayDirection.PAST, days, today).totalDays());
+    }
 }
