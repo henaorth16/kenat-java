@@ -17,6 +17,9 @@ public final class Conversions {
 
     private Conversions() {}
 
+    /** Meskerem 1 of Ethiopian year 1: the earliest date {@code toEC} accepts. */
+    private static final LocalDate ETHIOPIAN_ERA_START = ethiopianNewYearDate(1);
+
     // -----------------------------------------------------------------------
     // Ethiopian → Gregorian
     // -----------------------------------------------------------------------
@@ -78,7 +81,12 @@ public final class Conversions {
      * @param gMonth Gregorian month (1–12)
      * @param gDay   Gregorian day of month
      * @return the equivalent {@link EthiopianDate}
-     * @throws InvalidGregorianDateException if the date is invalid or outside 1900–2100
+     * <p>Any valid Gregorian date from the start of the Ethiopian era (Meskerem 1
+     * of year 1, i.e. 27 August 8 CE proleptic Gregorian) onward is accepted;
+     * there is no 1900–2100 limit.
+     *
+     * @throws InvalidGregorianDateException if the date is invalid or falls
+     *         before Ethiopian year 1
      */
     public static EthiopianDate toEC(int gYear, int gMonth, int gDay) {
         // Validate by constructing a LocalDate (throws DateTimeException for invalid)
@@ -89,9 +97,7 @@ public final class Conversions {
             throw new InvalidGregorianDateException(gYear, gMonth, gDay);
         }
 
-        LocalDate minDate = LocalDate.of(1900, 1, 1);
-        LocalDate maxDate = LocalDate.of(2100, 12, 31);
-        if (inputDate.isBefore(minDate) || inputDate.isAfter(maxDate)) {
+        if (inputDate.isBefore(ETHIOPIAN_ERA_START)) {
             throw new InvalidGregorianDateException(gYear, gMonth, gDay);
         }
 

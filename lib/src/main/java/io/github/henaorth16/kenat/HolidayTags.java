@@ -14,6 +14,11 @@ public final class HolidayTags {
     public static final String CULTURAL  = "cultural";
     /** Commemorated nationally but not a day off (Proclamation No. 1334/2024). */
     public static final String MEMORIAL  = "memorial";
+    /**
+     * A calculated Islamic holiday date that has not been confirmed against the
+     * date Ethiopia actually observed; it may be off by a day.
+     */
+    public static final String ESTIMATED = "estimated";
     public static final String OTHER     = "other";
 
     /**

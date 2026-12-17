@@ -1,5 +1,6 @@
 package io.github.henaorth16.kenat;
 
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -251,6 +252,13 @@ public final class KenatConstants {
                         "Honors Ethiopian resistance fighters who defeated Italian occupation."
                 )));
 
+        m.put("dergDownfall", new HolidayInfo(
+                new LocalizedText("ደርግ የወደቀበት ቀን", "Downfall of the Derg"),
+                new LocalizedText(
+                        "የደርግ መንግሥት ግንቦት 20 ቀን 1983 ዓ.ም. መውደቁን ያስታውሳል።",
+                        "Marks the fall of the Derg regime on May 28, 1991. A public holiday until Proclamation No. 1334/2024."
+                )));
+
         m.put("nineveh", new HolidayInfo(
                 new LocalizedText("ጾመ ነነዌ", "Fast of Nineveh"),
                 new LocalizedText(
@@ -435,8 +443,8 @@ public final class KenatConstants {
         m.put(FastingKeys.TSOME_NEBIYAT, new FastingInfo(
                 new LocalizedText("የገና-ፆም (ጾመ ነቢያት)", "Fast of the Prophets (Tsome Nebiyat)"),
                 new LocalizedText(
-                        "ከህዳር 15 እስከ ታሕሳስ 28 ድረስ የሚጠብቅ የቋሚ ጾም ነው።",
-                        "A fixed fast observed from Hidar 15 to Tahsas 28."
+                        "ከህዳር 15 እስከ ገና ዋዜማ (ታሕሳስ 28) ድረስ የሚጠበቅ የቋሚ ጾም ነው።",
+                        "A fixed fast observed from Hidar 15 to the eve of Genna (Tahsas 28, or Tahsas 27 in the year after a leap year)."
                 ),
                 List.of(HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN)
         ));
@@ -468,6 +476,44 @@ public final class KenatConstants {
                 List.of(HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN)
         ));
 
+        m.put(FastingKeys.GAHAD, new FastingInfo(
+                new LocalizedText("ገሀድ", "Gahad (Eve of Timket)"),
+                new LocalizedText(
+                        "ጥምቀት ረቡዕ ወይም ዓርብ ሲውል የሳምንቱ ጾም ወደ ዋዜማው (ጥር 10) ይዛወራል።",
+                        "When Timket falls on a Wednesday or Friday, the weekly fast moves to its eve (Tir 10)."
+                ),
+                List.of(HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN)
+        ));
+
         FASTING_INFO = Collections.unmodifiableMap(m);
     }
+
+    // -----------------------------------------------------------------------
+    // Confirmed Islamic holiday dates
+    // -----------------------------------------------------------------------
+
+    /**
+     * Islamic holiday dates Ethiopia actually observed (Gregorian), keyed by
+     * holiday key ({@code eidFitr}, {@code eidAdha}, {@code moulid}).
+     *
+     * <p>They replace the calculated (Umm al-Qura) date when it is within three
+     * days, because the real date depends on moon sighting. Source:
+     * python-holidays' confirmed Ethiopian dates (2018–2025), cross-checked with
+     * published Ethiopian holiday lists. Occurrences without a confirmed date
+     * are tagged {@link HolidayTags#ESTIMATED}.
+     */
+    public static final Map<String, List<LocalDate>> CONFIRMED_ISLAMIC_HOLIDAYS = Map.of(
+            "eidFitr", List.of(
+                    LocalDate.of(2018, 6, 15), LocalDate.of(2019, 6, 4), LocalDate.of(2020, 5, 24),
+                    LocalDate.of(2021, 5, 13), LocalDate.of(2022, 5, 2), LocalDate.of(2023, 4, 21),
+                    LocalDate.of(2024, 4, 10), LocalDate.of(2025, 3, 30)),
+            "eidAdha", List.of(
+                    LocalDate.of(2018, 8, 22), LocalDate.of(2019, 8, 11), LocalDate.of(2020, 7, 31),
+                    LocalDate.of(2021, 7, 20), LocalDate.of(2022, 7, 9), LocalDate.of(2023, 6, 28),
+                    LocalDate.of(2024, 6, 16), LocalDate.of(2025, 6, 6)),
+            "moulid", List.of(
+                    LocalDate.of(2018, 11, 21), LocalDate.of(2019, 11, 10), LocalDate.of(2020, 10, 29),
+                    LocalDate.of(2021, 10, 18), LocalDate.of(2022, 10, 8), LocalDate.of(2023, 9, 27),
+                    LocalDate.of(2024, 9, 15), LocalDate.of(2025, 9, 5))
+    );
 }

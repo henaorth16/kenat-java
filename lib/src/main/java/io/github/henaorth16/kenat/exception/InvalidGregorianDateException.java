@@ -2,7 +2,7 @@ package io.github.henaorth16.kenat.exception;
 
 /**
  * Thrown when a Gregorian date value is numerically invalid or outside the
- * supported conversion range (1900–2100).
+ * supported conversion range (before Ethiopian year 1).
  *
  * <p>Mirrors the TypeScript {@code InvalidGregorianDateError}.
  */

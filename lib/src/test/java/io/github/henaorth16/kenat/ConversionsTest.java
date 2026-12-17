@@ -195,9 +195,18 @@ class ConversionsTest {
         }
 
         @Test
-        void outOfRangeYearThrows() {
-            assertThrows(InvalidGregorianDateException.class, () -> Conversions.toEC(1800, 1, 1));
-            assertThrows(InvalidGregorianDateException.class, () -> Conversions.toEC(2200, 1, 1));
+        void yearsOutside1900To2100AreSupported() {
+            // Battle of Adwa: 1 March 1896 = Yekatit 23, 1888.
+            assertEquals(new EthiopianDate(1888, 6, 23), Conversions.toEC(1896, 3, 1));
+            assertEquals(new EthiopianDate(1792, 4, 24), Conversions.toEC(1800, 1, 1));
+            assertEquals(new GregorianDate(1800, 1, 1), Conversions.toGC(1792, 4, 24));
+            assertEquals(2192, Conversions.toEC(2200, 1, 1).year());
+        }
+
+        @Test
+        void invalidOrPreEraDatesThrow() {
+            assertThrows(InvalidGregorianDateException.class, () -> Conversions.toEC(2024, 2, 30));
+            assertThrows(InvalidGregorianDateException.class, () -> Conversions.toEC(1, 1, 1));
         }
 
         @Test

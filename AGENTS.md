@@ -150,7 +150,7 @@ Types: see the "Core Types" table in `README.md` for the full type mapping.
 
 ## Migration status
 
-**Phase: COMPLETE — feature parity with `kenat` v4.x, 416 JUnit tests passing.**
+**Phase: COMPLETE — feature parity with `kenat` v4.x, 483 JUnit tests passing.**
 
 | Module | Status | Notes |
 |--------|--------|-------|
@@ -182,7 +182,9 @@ in the README's "Parity with the TypeScript library" section — keep all three 
 1. **Islamic holiday dates** use the JDK's Umm al-Qura `HijrahChronology` rather than
    ICU's astronomical `islamic` calendar (which is what `Intl.DateTimeFormat` gives the
    TS library). Keeps the zero-dependency rule, is deterministic across JVMs, and matches
-   the observed civil dates. Eid al-Fitr can fall one day later than the TS result.
+   the observed civil dates. A confirmed observed date (`KenatConstants.CONFIRMED_ISLAMIC_HOLIDAYS`,
+   2018-2025) replaces the calculated one in every port; unconfirmed occurrences are tagged
+   `estimated`.
 2. **`getEthiopianNewYearForGregorian`** tests `gYear + 1` for leapness, not `gYear - 1`.
    The TS version is unused internally so its off-by-one is invisible there; here it is
    corrected so it agrees with `getGregorianDateOfEthiopianNewYear`.

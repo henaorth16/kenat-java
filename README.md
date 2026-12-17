@@ -19,7 +19,7 @@ A modern **Java 21** library for Ethiopian calendar (Ge'ez / Ethiopic) arithmeti
 - 📖 **Localized output** — Amharic and English month/weekday names
 - 🎉 **Holiday lookup** — fixed, movable Christian, and Islamic holidays
 - 🕌 **Orthodox commemorations** — the monthly saints/nigs calendar, overlaid on the month grid
-- 🙏 **Fasting periods** — Abiy Tsome, Tsome Hawaryat, Nineveh, Tsome Nebiyat, Filseta, Ramadan, Tsome Dihenet
+- 🙏 **Fasting periods** — Abiy Tsome, Tsome Hawaryat, Nineveh, Tsome Nebiyat, Filseta, Ramadan, Tsome Dihenet, Gahad
 - 📐 **Date arithmetic** — add/subtract days/months/years; full diff breakdown
 - 📏 **Distance helpers** — human-readable "how far to Fasika?" breakdowns in Amharic or English
 - ✅ **Bahire Hasab** — complete movable feast algorithm (Enkutatash, Timkat, Easter, Pentecost, etc.)
@@ -201,6 +201,11 @@ LocalDate     d = Conversions.toGCDate(2016, 1, 1);
 EthiopianDate e2 = Conversions.toEC(LocalDate.now());
 ```
 
+`toEC` accepts any Gregorian date from the start of the Ethiopian era onward
+(e.g. `Conversions.toEC(1896, 3, 1)` → `1888/06/23`, the Battle of Adwa); it is no
+longer limited to 1900–2100. Invalid dates and dates before Ethiopian year 1 throw
+`InvalidGregorianDateException`.
+
 ### DayArithmetic
 
 ```java
@@ -249,10 +254,37 @@ List<Holiday> pub = Holidays.getHolidaysForYear(2016, "amharic",
 ### Fasting
 
 ```java
+// Great Lent: 55 days, through the Saturday before Fasika
 Optional<DateRange>          period = Fasting.getFastingPeriod(FastingKeys.ABIY_TSOME, 2016);
+// → DateRange[start=2016/07/02, end=2016/08/26]
 Optional<Fasting.FastingInfoResult> info = Fasting.getFastingInfo(FastingKeys.RAMADAN, 2016, "english");
-List<Integer> days = Fasting.getFastingDays(FastingKeys.TSOME_DIHENET, 2016, 3);
+
+// Days of a fast that fall in a given month (Nineveh 2016 is Yekatit 18-20)
+Fasting.getFastingDays(FastingKeys.NINEVEH, 2016, 6);        // → [18, 19, 20]
+
+// Weekly Wednesday/Friday fast. Not kept in the 50 days after Fasika, or on
+// Genna and Timket when they fall on a Wednesday or Friday.
+Fasting.getFastingDays(FastingKeys.TSOME_DIHENET, 2016, 3);  // → [5, 7, 12, 14, 19, 21, 26, 28]
+Fasting.isTsomeDihnetFastDay(new EthiopianDate(2016, 3, 5)); // → true
+
+// Gahad: when Timket falls on a Wednesday or Friday, its eve (Tir 10) is a fast.
+Fasting.getFastingPeriod(FastingKeys.GAHAD, 2021);  // → Tir 10, 2021 as start and end
+Fasting.getFastingPeriod(FastingKeys.GAHAD, 2016);  // → Optional.empty()
 ```
+
+### Islamic Holidays
+
+Eid al-Fitr, Eid al-Adha and Moulid use the dates Ethiopia actually observed for
+2018–2025 (Gregorian, see `KenatConstants.CONFIRMED_ISLAMIC_HOLIDAYS`). Other years
+are calculated with the Umm al-Qura calendar and tagged `HolidayTags.ESTIMATED`,
+because the real date depends on moon sighting and can differ by a day. Ramadan
+ends the day before a confirmed Eid al-Fitr.
+
+### Holidays That Changed Over Time
+
+Downfall of the Derg (Ginbot 20, May 28) was a public holiday from 1992 until
+Proclamation No. 1334/2024, so `Holidays.getHoliday("dergDownfall", year)` returns it
+only for Ethiopian years 1984–2016 (and `null` otherwise).
 
 ### BahireHasab
 
@@ -315,7 +347,7 @@ stated reason:
 
 | Area | TypeScript | Java | Why |
 |------|-----------|------|-----|
-| Islamic holiday dates | `Intl.DateTimeFormat` with ICU's astronomical `islamic` calendar | JDK `HijrahChronology` (Umm al-Qura) | No external dependency, deterministic across JVMs, and matches the observed civil dates. Eid al-Fitr can land one day later than the TS result (e.g. 2016 EC: Miazia 2 here, Miazia 1 there). |
+| Islamic holiday dates | `Intl.DateTimeFormat` with ICU's astronomical `islamic` calendar | JDK `HijrahChronology` (Umm al-Qura) | No external dependency and deterministic across JVMs. In both, a confirmed observed date (2018–2025) replaces the calculated one, so the calendars only matter for unconfirmed (`estimated`) years. |
 | `getEthiopianNewYearForGregorian` | Tests the *preceding* Gregorian year, returning the wrong day about half the time | Tests the *following* Gregorian year | The TS version is unused internally so the bug is not observable there; here it is corrected so it agrees with `getGregorianDateOfEthiopianNewYear`. |
 | Error types | Error objects with `toJSON()` | Unchecked exceptions rooted at `KenatException` | Idiomatic Java; structured fields are exposed as getters. |
 
