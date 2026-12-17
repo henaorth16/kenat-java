@@ -41,17 +41,18 @@ class FastingTest {
         }
 
         @Test
-        void tsomeNebiyatIsFixed() {
+        void tsomeNebiyatEndsOnTheEveOfGenna() {
             DateRange period = Fasting.getFastingPeriod(FastingKeys.TSOME_NEBIYAT, YEAR).orElseThrow();
             assertEquals(new EthiopianDate(2016, 3, 15), period.start());
-            assertEquals(new EthiopianDate(2016, 4, 28), period.end());
+            // 2016 follows a leap year, so Genna is on Tahsas 28 and the fast ends Tahsas 27.
+            assertEquals(new EthiopianDate(2016, 4, 27), period.end());
         }
 
         @Test
         void filsetaIsFixed() {
             DateRange period = Fasting.getFastingPeriod(FastingKeys.FILSETA, YEAR).orElseThrow();
             assertEquals(new EthiopianDate(2016, 12, 1), period.start());
-            assertEquals(new EthiopianDate(2016, 12, 14), period.end());
+            assertEquals(new EthiopianDate(2016, 12, 15), period.end());
         }
     }
 
@@ -128,7 +129,7 @@ class FastingTest {
             assertEquals(FastingKeys.FILSETA, info.key());
             assertEquals("ፍልሰታ", info.name());
             assertEquals(new EthiopianDate(2016, 12, 1), info.period().start());
-            assertEquals(new EthiopianDate(2016, 12, 14), info.period().end());
+            assertEquals(new EthiopianDate(2016, 12, 15), info.period().end());
         }
 
         @Test
@@ -215,17 +216,18 @@ class FastingTest {
         @Test
         void wholePeriodMonthReturnsTheIntersection() {
             List<Integer> days = Fasting.getFastingDays(FastingKeys.FILSETA, YEAR, 12);
-            assertEquals(14, days.size());
+            assertEquals(15, days.size());
             assertEquals(1, days.get(0));
-            assertEquals(14, days.get(days.size() - 1));
+            assertEquals(15, days.get(days.size() - 1));
         }
 
         @Test
         void middleMonthOfAMultiMonthFastIsFullyCovered() {
-            // Tsome Nebiyat runs Hidar 15 → Tahsas 28, so Tahsas starts at day 1
+            // Tsome Nebiyat runs Hidar 15 → the eve of Genna, so Tahsas starts at day 1.
+            // 2016 follows a leap year: Genna is Tahsas 28, so the last day is Tahsas 27.
             List<Integer> days = Fasting.getFastingDays(FastingKeys.TSOME_NEBIYAT, YEAR, 4);
             assertEquals(1, days.get(0));
-            assertEquals(28, days.get(days.size() - 1));
+            assertEquals(27, days.get(days.size() - 1));
         }
 
         @Test
@@ -243,5 +245,20 @@ class FastingTest {
         assertEquals(fasika, DayArithmetic.addDays(period.end(), 1));
         assertEquals(java.time.DayOfWeek.SATURDAY,
                 Conversions.toGCDate(period.end().year(), period.end().month(), period.end().day()).getDayOfWeek());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "Tsome Nebiyat ends the day before Genna in {0}")
+    @org.junit.jupiter.params.provider.ValueSource(ints = {1893, 1950, 2000, 2015, 2016, 2017, 2018, 2019, 2020, 2050, 2091})
+    void tsomeNebiyatEndsTheDayBeforeGenna(int year) {
+        DateRange period = Fasting.getFastingPeriod(FastingKeys.TSOME_NEBIYAT, year).orElseThrow();
+        EthiopianDate genna = Holidays.getHoliday("gena", year).ethiopian();
+        assertEquals(new EthiopianDate(year, 3, 15), period.start());
+        assertEquals(genna, DayArithmetic.addDays(period.end(), 1));
+    }
+
+    @Test
+    void tsomeNebiyatEndsTahsas28InAnOrdinaryYear() {
+        assertEquals(new EthiopianDate(2017, 4, 28),
+                Fasting.getFastingPeriod(FastingKeys.TSOME_NEBIYAT, 2017).orElseThrow().end());
     }
 }

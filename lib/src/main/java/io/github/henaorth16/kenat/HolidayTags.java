@@ -12,6 +12,22 @@ public final class HolidayTags {
     public static final String MUSLIM    = "muslim";
     public static final String STATE     = "state";
     public static final String CULTURAL  = "cultural";
+    /** Commemorated nationally but not a day off (Proclamation No. 1334/2024). */
+    public static final String MEMORIAL  = "memorial";
+    /**
+     * A calculated Islamic holiday date that has not been confirmed against the
+     * date Ethiopia actually observed; it may be off by a day.
+     */
+    public static final String ESTIMATED = "estimated";
+    /**
+     * An Islamic observance (not a holiday): a notable day or night, or a
+     * period start/end marker such as the start of Ramadan.
+     */
+    public static final String OBSERVANCE  = "observance";
+    /** A voluntary (Sunnah) fast day in Islam. */
+    public static final String SUNNAH_FAST = "sunnah-fast";
+    /** An optional fast, kept mainly by monastics and the devout (e.g. Tsome Tsige). */
+    public static final String OPTIONAL    = "optional";
     public static final String OTHER     = "other";
 
     /**

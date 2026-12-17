@@ -2,11 +2,9 @@ package io.github.henaorth16.kenat;
 
 import io.github.henaorth16.kenat.exception.InvalidInputTypeException;
 
-import java.time.DateTimeException;
+import io.github.henaorth16.kenat.exception.KenatException;
+
 import java.time.LocalDate;
-import java.time.chrono.HijrahChronology;
-import java.time.chrono.HijrahDate;
-import java.time.temporal.ChronoField;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -16,7 +14,9 @@ import java.util.stream.Collectors;
  *
  * <p>Fixed (non-movable) holidays have a constant month/day each Ethiopian year.
  * Movable Christian feasts are derived from Bahire Hasab.
- * Islamic holidays are approximated using a 354/355-day Hijri cycle.
+ * Islamic holidays are calculated with the Umm al-Qura calendar, replaced by
+ * the date Ethiopia observed where it is known (2018–2025 Gregorian); other
+ * occurrences are tagged {@link HolidayTags#ESTIMATED}.
  *
  * <p>All methods are static; the class is not instantiable.
  */
@@ -28,19 +28,44 @@ public final class Holidays {
     // Fixed holiday registry (mirrors fixedHolidays in holidays.ts)
     // -----------------------------------------------------------------------
 
-    private record FixedEntry(int month, int day, List<String> tags) {}
+    /**
+     * A fixed holiday. {@code fromYear}/{@code toYear} (inclusive, Ethiopian)
+     * limit the years in which it exists; {@code null} means no limit.
+     */
+    private record FixedEntry(int month, int day, List<String> tags, Integer fromYear, Integer toYear) {
+        FixedEntry(int month, int day, List<String> tags) {
+            this(month, day, tags, null, null);
+        }
+
+        boolean observedIn(int ethYear) {
+            return (fromYear == null || ethYear >= fromYear) && (toYear == null || ethYear <= toYear);
+        }
+    }
 
     private static final Map<String, FixedEntry> FIXED = Map.ofEntries(
             Map.entry("enkutatash",    new FixedEntry(1,  1,  List.of(HolidayTags.PUBLIC, HolidayTags.CULTURAL))),
             Map.entry("meskel",        new FixedEntry(1,  17, List.of(HolidayTags.PUBLIC, HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN))),
-            Map.entry("beherbehereseb",new FixedEntry(3,  29, List.of(HolidayTags.PUBLIC, HolidayTags.STATE))),
+            Map.entry("beherbehereseb",new FixedEntry(3,  29, List.of(HolidayTags.STATE, HolidayTags.MEMORIAL))),
             Map.entry("gena",          new FixedEntry(4,  29, List.of(HolidayTags.PUBLIC, HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN))),
             Map.entry("timket",        new FixedEntry(5,  11, List.of(HolidayTags.PUBLIC, HolidayTags.RELIGIOUS, HolidayTags.CHRISTIAN))),
-            Map.entry("martyrsDay",    new FixedEntry(6,  12, List.of(HolidayTags.PUBLIC, HolidayTags.STATE))),
+            Map.entry("martyrsDay",    new FixedEntry(6,  12, List.of(HolidayTags.STATE, HolidayTags.MEMORIAL))),
             Map.entry("adwa",          new FixedEntry(6,  23, List.of(HolidayTags.PUBLIC, HolidayTags.STATE))),
             Map.entry("labour",        new FixedEntry(8,  23, List.of(HolidayTags.PUBLIC, HolidayTags.STATE))),
-            Map.entry("patriots",      new FixedEntry(8,  27, List.of(HolidayTags.PUBLIC, HolidayTags.STATE)))
+            Map.entry("patriots",      new FixedEntry(8,  27, List.of(HolidayTags.PUBLIC, HolidayTags.STATE))),
+            // Ginbot 20 (May 28). A public holiday from 1992 until Proclamation
+            // No. 1334/2024, so only Ethiopian years 1984-2016 have it.
+            Map.entry("dergDownfall",  new FixedEntry(9,  20, List.of(HolidayTags.PUBLIC, HolidayTags.STATE), 1984, 2016))
     );
+
+    /** Hijri month and day of each Islamic holiday. */
+    private static final Map<String, int[]> ISLAMIC_HIJRI_DATES = Map.of(
+            "moulid",  new int[]{3, 12},
+            "eidFitr", new int[]{10, 1},
+            "eidAdha", new int[]{12, 10}
+    );
+
+    /** A confirmed date replaces a calculated one at most this many days away. */
+    private static final int CONFIRMED_DATE_TOLERANCE_DAYS = 3;
 
     // -----------------------------------------------------------------------
     // Public API
@@ -52,7 +77,9 @@ public final class Holidays {
      * @param holidayKey camelCase holiday key (e.g. {@code "fasika"})
      * @param ethYear    Ethiopian year
      * @param lang       {@code "amharic"} or {@code "english"}
-     * @return {@link Holiday} or {@code null} if the key is not recognised
+     * @return {@link Holiday} or {@code null} if the key is not recognised or the
+     *         holiday does not exist in that year (e.g. {@code dergDownfall}
+     *         outside 1984–2016)
      */
     public static Holiday getHoliday(String holidayKey, int ethYear, String lang) {
         KenatConstants.HolidayInfo info = KenatConstants.HOLIDAY_INFO.get(holidayKey);
@@ -64,6 +91,7 @@ public final class Holidays {
         // Fixed holiday?
         FixedEntry fixed = FIXED.get(holidayKey);
         if (fixed != null) {
+            if (!fixed.observedIn(ethYear)) return null;
             return new Holiday(holidayKey, fixed.tags(), false, name, desc,
                     new EthiopianDate(ethYear, fixed.month(), fixedHolidayDay(holidayKey, ethYear, fixed.day())), null);
         }
@@ -78,17 +106,11 @@ public final class Holidays {
         }
 
         // Islamic holidays?
-        List<IslamicOccurrence> occurrences = switch (holidayKey) {
-            case "eidFitr"  -> findIslamicOccurrences(ethYear, 10, 1);
-            case "eidAdha"  -> findIslamicOccurrences(ethYear, 12, 10);
-            case "moulid"   -> findIslamicOccurrences(ethYear,  3, 12);
-            default -> List.of();
-        };
-
-        if (!occurrences.isEmpty()) {
-            IslamicOccurrence occ = occurrences.get(0);
-            List<String> tags = KenatConstants.MOVABLE_HOLIDAYS.getOrDefault(holidayKey, List.of());
-            return new Holiday(holidayKey, tags, true, name, desc, occ.ethiopian(), occ.gregorian());
+        if (ISLAMIC_HIJRI_DATES.containsKey(holidayKey)) {
+            List<IslamicOccurrence> occurrences = findIslamicOccurrences(ethYear, holidayKey);
+            if (!occurrences.isEmpty()) {
+                return islamicHoliday(holidayKey, occurrences.get(0), lang);
+            }
         }
 
         return null;
@@ -125,9 +147,9 @@ public final class Holidays {
         }
 
         // Islamic — may occur twice per Ethiopian year
-        addIslamicToList(result, ethYear, ethMonth, lang, "moulid",  3, 12);
-        addIslamicToList(result, ethYear, ethMonth, lang, "eidFitr", 10, 1);
-        addIslamicToList(result, ethYear, ethMonth, lang, "eidAdha", 12, 10);
+        addIslamicToList(result, ethYear, ethMonth, lang, "moulid");
+        addIslamicToList(result, ethYear, ethMonth, lang, "eidFitr");
+        addIslamicToList(result, ethYear, ethMonth, lang, "eidAdha");
 
         // Deduplicate by Ethiopian date
         result = deduplicate(result);
@@ -172,9 +194,9 @@ public final class Holidays {
         }
 
         // Islamic — all occurrences
-        addAllIslamicToList(result, ethYear, lang, "moulid",  3, 12);
-        addAllIslamicToList(result, ethYear, lang, "eidFitr", 10, 1);
-        addAllIslamicToList(result, ethYear, lang, "eidAdha", 12, 10);
+        addAllIslamicToList(result, ethYear, lang, "moulid");
+        addAllIslamicToList(result, ethYear, lang, "eidFitr");
+        addAllIslamicToList(result, ethYear, lang, "eidAdha");
 
         if (filter != null && !filter.isEmpty()) {
             final List<String> f = filter;
@@ -199,58 +221,43 @@ public final class Holidays {
     // -----------------------------------------------------------------------
 
     /**
-     * Converts a Hijri date to its Gregorian equivalent using the JDK's built-in
-     * {@link HijrahChronology} (the Umm al-Qura calendar).
-     *
-     * <p><strong>Deviation from the TypeScript library:</strong> {@code holidays.ts}
-     * derives Hijri dates from {@code Intl.DateTimeFormat} with the
-     * {@code islamic} calendar, which in ICU is the <em>astronomical</em> variant
-     * and can land one day earlier than Umm al-Qura (e.g. 1 Shawwal 1445 —
-     * Eid al-Fitr — is 9 April 2024 under ICU but 10 April 2024 under Umm al-Qura,
-     * which is the date actually observed). The JDK calendar is used here because
-     * it is the tabulated civil calendar, needs no external dependency, and is
-     * deterministic across JVMs.
+     * Converts a Hijri date to its Gregorian equivalent using the Umm al-Qura
+     * calendar ({@link Hijri}), which is embedded identically in every Kenat port.
      *
      * @param hYear  Hijri year
      * @param hMonth Hijri month (1–12)
      * @param hDay   Hijri day (1–30)
-     * @return Gregorian equivalent, or {@code null} if the date is not
-     *         representable (outside the supported 1300–1600 AH range)
+     * @return Gregorian equivalent, or {@code null} if the Hijri date is invalid
      */
     static LocalDate hijriToGregorian(int hYear, int hMonth, int hDay) {
         try {
-            return LocalDate.from(HijrahChronology.INSTANCE.date(hYear, hMonth, hDay));
-        } catch (DateTimeException e) {
+            return Hijri.hijriToGregorian(hYear, hMonth, hDay);
+        } catch (KenatException e) {
             return null;
         }
     }
 
     /**
-     * Returns the Hijri year, month, and day for a Gregorian date.
-     * Needed to find the Hijri year that overlaps a given Ethiopian year.
+     * Returns the Umm al-Qura Hijri year, month, and day for a Gregorian date.
      *
      * @param date Gregorian date
-     * @return {@code int[3]}: {@code {hYear, hMonth, hDay}}, or {@code null} if the
-     *         date is outside the supported Hijri range
+     * @return {@code int[3]}: {@code {hYear, hMonth, hDay}}
      */
     static int[] gregorianToHijri(LocalDate date) {
-        try {
-            HijrahDate hd = HijrahDate.from(date);
-            return new int[]{
-                    hd.get(ChronoField.YEAR),
-                    hd.get(ChronoField.MONTH_OF_YEAR),
-                    hd.get(ChronoField.DAY_OF_MONTH)
-            };
-        } catch (DateTimeException e) {
-            return null;
-        }
+        HijriDate h = Hijri.gregorianToHijri(date);
+        return new int[]{h.year(), h.month(), h.day()};
     }
 
     // -----------------------------------------------------------------------
     // Internal helpers
     // -----------------------------------------------------------------------
 
-    private record IslamicOccurrence(EthiopianDate ethiopian, GregorianDate gregorian) {}
+    /**
+     * One occurrence of an Islamic holiday. {@code confirmed} is {@code true} when
+     * the date comes from {@link KenatConstants#CONFIRMED_ISLAMIC_HOLIDAYS}
+     * rather than from the calculation.
+     */
+    record IslamicOccurrence(EthiopianDate ethiopian, GregorianDate gregorian, boolean confirmed) {}
 
     /**
      * Genna stays on Julian December 25 (Gregorian January 7). After a leap
@@ -264,68 +271,88 @@ public final class Holidays {
         return day;
     }
 
-    private static List<IslamicOccurrence> findIslamicOccurrences(
-            int ethYear, int hijriMonth, int hijriDay) {
+    /**
+     * Finds every occurrence of an Islamic holiday in an Ethiopian year.
+     *
+     * <p>Dates come from the Umm al-Qura calendar ({@link Hijri}).
+     * When Ethiopia's observed date for that occurrence is known
+     * ({@link KenatConstants#CONFIRMED_ISLAMIC_HOLIDAYS}) and lies within three
+     * days of the calculated one, it replaces it; otherwise the occurrence is
+     * unconfirmed (tagged {@link HolidayTags#ESTIMATED}).
+     */
+    static List<IslamicOccurrence> findIslamicOccurrences(int ethYear, String holidayKey) {
+        int[] hijri = ISLAMIC_HIJRI_DATES.get(holidayKey);
+        List<LocalDate> confirmedDates =
+                KenatConstants.CONFIRMED_ISLAMIC_HOLIDAYS.getOrDefault(holidayKey, List.of());
 
-        // Get Gregorian year range that covers the Ethiopian year
-        GregorianDate ethStart = Conversions.toGC(ethYear, 1, 1);
-        GregorianDate ethEnd   = Conversions.toGC(ethYear, 13,
-                EthiopianCalendarUtils.getEthiopianDaysInMonth(ethYear, 13));
+        // Search a few days past the year's edges: a confirmed date can move an
+        // occurrence across the Ethiopian new year.
+        LocalDate windowStart = EthiopianCalendarUtils.ethiopianNewYearDate(ethYear).minusDays(5);
+        LocalDate windowEnd   = EthiopianCalendarUtils.ethiopianNewYearDate(ethYear + 1).plusDays(4);
 
         Set<EthiopianDate> seen = new LinkedHashSet<>();
         List<IslamicOccurrence> result = new ArrayList<>();
-
-        for (int gYear = ethStart.year(); gYear <= ethEnd.year(); gYear++) {
-            // Get the Hijri year in progress at the start of this Gregorian year
-            int[] hNow = gregorianToHijri(LocalDate.of(gYear, 1, 1));
-            if (hNow == null) continue;
-            for (int hYear = hNow[0] - 1; hYear <= hNow[0] + 1; hYear++) {
-                LocalDate greg = hijriToGregorian(hYear, hijriMonth, hijriDay);
-                if (greg == null || greg.getYear() != gYear) continue;
-
-                EthiopianDate eth;
-                try {
-                    eth = Conversions.toEC(greg);
-                } catch (Exception e) {
-                    continue;
-                }
-                if (eth.year() != ethYear) continue;
-                if (!seen.contains(eth)) {
-                    seen.add(eth);
-                    result.add(new IslamicOccurrence(eth,
-                            new GregorianDate(greg.getYear(), greg.getMonthValue(), greg.getDayOfMonth())));
+        for (LocalDate calculated : calculatedIslamicDates(windowStart, windowEnd, hijri[0], hijri[1])) {
+            LocalDate observed = null;
+            for (LocalDate c : confirmedDates) {
+                if (Math.abs(c.toEpochDay() - calculated.toEpochDay()) <= CONFIRMED_DATE_TOLERANCE_DAYS) {
+                    observed = c;
+                    break;
                 }
             }
+            LocalDate greg = observed != null ? observed : calculated;
+            EthiopianDate eth = Conversions.toEC(greg);
+            if (eth.year() != ethYear || !seen.add(eth)) continue;
+            result.add(new IslamicOccurrence(eth,
+                    new GregorianDate(greg.getYear(), greg.getMonthValue(), greg.getDayOfMonth()),
+                    observed != null));
         }
         return result;
     }
 
-    private static void addIslamicToList(List<Holiday> list, int ethYear, int ethMonth,
-                                          String lang, String key, int hMonth, int hDay) {
-        List<IslamicOccurrence> occs = findIslamicOccurrences(ethYear, hMonth, hDay);
+    /**
+     * Gregorian dates between {@code from} and {@code to} (inclusive), in order,
+     * whose Umm al-Qura Hijri date is {@code hijriMonth}/{@code hijriDay}.
+     */
+    private static List<LocalDate> calculatedIslamicDates(LocalDate from, LocalDate to,
+                                                          int hijriMonth, int hijriDay) {
+        int[] hFrom = gregorianToHijri(from);
+        int[] hTo   = gregorianToHijri(to);
+        if (hFrom == null || hTo == null) return List.of();
+
+        List<LocalDate> found = new ArrayList<>();
+        for (int hYear = hFrom[0]; hYear <= hTo[0]; hYear++) {
+            LocalDate greg = hijriToGregorian(hYear, hijriMonth, hijriDay);
+            if (greg != null && !greg.isBefore(from) && !greg.isAfter(to)) {
+                found.add(greg);
+            }
+        }
+        return found;
+    }
+
+    private static Holiday islamicHoliday(String key, IslamicOccurrence occ, String lang) {
         KenatConstants.HolidayInfo info = KenatConstants.HOLIDAY_INFO.get(key);
-        List<String> tags = KenatConstants.MOVABLE_HOLIDAYS.getOrDefault(key, List.of());
-        for (IslamicOccurrence occ : occs) {
+        List<String> tags = new ArrayList<>(KenatConstants.MOVABLE_HOLIDAYS.getOrDefault(key, List.of()));
+        if (!occ.confirmed()) tags.add(HolidayTags.ESTIMATED);
+        String name = info != null ? resolve(info.name(), lang) : key;
+        String desc = info != null ? resolve(info.description(), lang) : "";
+        return new Holiday(key, tags, true, name, desc, occ.ethiopian(), occ.gregorian());
+    }
+
+    private static void addIslamicToList(List<Holiday> list, int ethYear, int ethMonth,
+                                          String lang, String key) {
+        for (IslamicOccurrence occ : findIslamicOccurrences(ethYear, key)) {
             if (occ.ethiopian().month() != ethMonth) continue;
-            String name = info != null ? resolve(info.name(), lang) : key;
-            String desc = info != null ? resolve(info.description(), lang) : "";
-            Holiday h = new Holiday(key, tags, true, name, desc, occ.ethiopian(), occ.gregorian());
             // only add if not already present at same date
             if (list.stream().noneMatch(x -> x.ethiopian().equals(occ.ethiopian()) && x.key().equals(key))) {
-                list.add(h);
+                list.add(islamicHoliday(key, occ, lang));
             }
         }
     }
 
-    private static void addAllIslamicToList(List<Holiday> list, int ethYear,
-                                             String lang, String key, int hMonth, int hDay) {
-        List<IslamicOccurrence> occs = findIslamicOccurrences(ethYear, hMonth, hDay);
-        KenatConstants.HolidayInfo info = KenatConstants.HOLIDAY_INFO.get(key);
-        List<String> tags = KenatConstants.MOVABLE_HOLIDAYS.getOrDefault(key, List.of());
-        for (IslamicOccurrence occ : occs) {
-            String name = info != null ? resolve(info.name(), lang) : key;
-            String desc = info != null ? resolve(info.description(), lang) : "";
-            list.add(new Holiday(key, tags, true, name, desc, occ.ethiopian(), occ.gregorian()));
+    private static void addAllIslamicToList(List<Holiday> list, int ethYear, String lang, String key) {
+        for (IslamicOccurrence occ : findIslamicOccurrences(ethYear, key)) {
+            list.add(islamicHoliday(key, occ, lang));
         }
     }
 
@@ -339,51 +366,37 @@ public final class Holidays {
     }
 
     /**
-     * Finds the start and end dates of a specific Hijri month that overlaps with
-     * the given Ethiopian year.
+     * Finds the start and end dates of a specific Hijri (Umm al-Qura) month that
+     * overlaps the given Ethiopian year.
      * Mirrors {@code findHijriMonthRanges} in {@code holidays.ts}.
      *
      * @param ethYear    Ethiopian year
      * @param hijriMonth Hijri month (1–12), e.g. 9 = Ramadan
-     * @return list of {@link DateRange} records (usually 1–2 entries)
+     * @return list of {@link DateRange} records in date order (usually 1–2 entries)
      */
     public static List<DateRange> findHijriMonthRanges(int ethYear, int hijriMonth) {
-        GregorianDate ethStart = Conversions.toGC(ethYear, 1, 1);
-        GregorianDate ethEnd   = Conversions.toGC(ethYear, 13,
-                EthiopianCalendarUtils.getEthiopianDaysInMonth(ethYear, 13));
+        return findHijriMonthRanges(ethYear, hijriMonth, 0);
+    }
+
+    /**
+     * {@link #findHijriMonthRanges(int, int)} with a Hijri day adjustment.
+     *
+     * @param ethYear    Ethiopian year
+     * @param hijriMonth Hijri month (1–12)
+     * @param adjustment Hijri day adjustment, -2..2 (see {@link Hijri})
+     * @return list of {@link DateRange} records in date order
+     */
+    public static List<DateRange> findHijriMonthRanges(int ethYear, int hijriMonth, int adjustment) {
+        LocalDate ethStart = EthiopianCalendarUtils.ethiopianNewYearDate(ethYear);
+        LocalDate ethEnd   = EthiopianCalendarUtils.ethiopianNewYearDate(ethYear + 1).minusDays(1);
+        int firstYear = Hijri.gregorianToHijri(ethStart, adjustment).year();
 
         List<DateRange> ranges = new ArrayList<>();
-        Set<String> seen = new LinkedHashSet<>();
-
-        for (int gYear = ethStart.year(); gYear <= ethEnd.year(); gYear++) {
-            int[] hNow = gregorianToHijri(LocalDate.of(gYear, 1, 1));
-            if (hNow == null) continue;
-            for (int hYear = hNow[0] - 1; hYear <= hNow[0] + 1; hYear++) {
-                LocalDate startGrg = hijriToGregorian(hYear, hijriMonth, 1);
-                if (startGrg == null) continue;
-
-                int nextMonth = (hijriMonth == 12) ? 1 : hijriMonth + 1;
-                int nextYear  = (hijriMonth == 12) ? hYear + 1 : hYear;
-                LocalDate nextMonthFirst = hijriToGregorian(nextYear, nextMonth, 1);
-                if (nextMonthFirst == null) continue;
-                LocalDate endGrg = nextMonthFirst.minusDays(1);
-
-                EthiopianDate startEC, endEC;
-                try {
-                    startEC = Conversions.toEC(startGrg);
-                    endEC   = Conversions.toEC(endGrg);
-                } catch (Exception e) {
-                    continue;
-                }
-
-                if (startEC.year() != ethYear && endEC.year() != ethYear) continue;
-
-                String key = startEC.year() + "/" + startEC.month() + "/" + startEC.day();
-                if (!seen.contains(key)) {
-                    seen.add(key);
-                    ranges.add(new DateRange(startEC, endEC));
-                }
-            }
+        for (int hYear = firstYear - 1; hYear <= firstYear + 1; hYear++) {
+            LocalDate start = Hijri.hijriToGregorian(hYear, hijriMonth, 1, adjustment);
+            LocalDate end   = start.plusDays(Hijri.hijriMonthLength(hYear, hijriMonth) - 1);
+            if (end.isBefore(ethStart) || start.isAfter(ethEnd)) continue;
+            ranges.add(new DateRange(Conversions.toEC(start), Conversions.toEC(end)));
         }
         return ranges;
     }

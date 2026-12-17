@@ -1,5 +1,6 @@
 package io.github.henaorth16.kenat;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -54,17 +55,40 @@ public final class Fasting {
                                 DayArithmetic.addDays(nineveh.ethiopian(), 2)))
                         : Optional.empty();
             }
+            // Ends on the eve of Genna, which falls on Tahsas 28 (not 29) in the
+            // year after a leap year, so the fast then ends on Tahsas 27.
             case FastingKeys.TSOME_NEBIYAT ->
                 Optional.of(new DateRange(
                         new EthiopianDate(ethiopianYear, 3, 15),
-                        new EthiopianDate(ethiopianYear, 4, 28)));
+                        new EthiopianDate(ethiopianYear, 4, gennaDay(ethiopianYear) - 1)));
+            // Nehase 1 to Nehase 15; the Feast of the Assumption is Nehase 16.
             case FastingKeys.FILSETA ->
                 Optional.of(new DateRange(
                         new EthiopianDate(ethiopianYear, 12, 1),
-                        new EthiopianDate(ethiopianYear, 12, 14)));
+                        new EthiopianDate(ethiopianYear, 12, 15)));
+            // Great Lent's 55 days: Tsome Hirkal (8), Tsome Arba (40), Himamat (7).
+            case FastingKeys.TSOME_HIRKAL -> lentPart(bh, -55, -48);
+            case FastingKeys.TSOME_ARBA   -> lentPart(bh, -47, -8);
+            case FastingKeys.HIMAMAT      -> lentPart(bh, -7, -1);
+            // Optional fast, Meskerem 26 to Hidar 6.
+            case FastingKeys.TSOME_TSIGE ->
+                Optional.of(new DateRange(
+                        new EthiopianDate(ethiopianYear, 1, 26),
+                        new EthiopianDate(ethiopianYear, 3, 6)));
             case FastingKeys.RAMADAN -> {
                 List<DateRange> ranges = Holidays.findHijriMonthRanges(ethiopianYear, 9);
-                yield ranges.isEmpty() ? Optional.empty() : Optional.of(ranges.get(0));
+                yield ranges.isEmpty() ? Optional.empty()
+                        : Optional.of(alignRamadanEndWithConfirmedEid(ranges.get(0)));
+            }
+            // The eve of Timket (Tir 11), kept as a fast day every year.
+            case FastingKeys.GAHAD -> {
+                EthiopianDate eve = new EthiopianDate(ethiopianYear, 5, 10);
+                yield Optional.of(new DateRange(eve, eve));
+            }
+            // The eve of Genna, every year (also the last day of Tsome Nebiyat).
+            case FastingKeys.GAHAD_GENNA -> {
+                EthiopianDate eve = new EthiopianDate(ethiopianYear, 4, gennaDay(ethiopianYear) - 1);
+                yield Optional.of(new DateRange(eve, eve));
             }
             default -> Optional.empty();
         };
@@ -104,7 +128,8 @@ public final class Fasting {
      * a fasting period.
      *
      * <p>For {@link FastingKeys#TSOME_DIHENET}: returns all Wednesdays and Fridays
-     * except those in the 50-day Pentecost season after Easter.
+     * except those in the 50-day Pentecost season after Easter and Genna or
+     * Timket or Meskel (see {@link #isTsomeDihnetFastDay(EthiopianDate)}).
      * For other fasts: returns the intersection of the fast period with the month.
      *
      * @param fastKey Ethiopian fast key
@@ -117,22 +142,9 @@ public final class Fasting {
 
         if (FastingKeys.TSOME_DIHENET.equals(fastKey)) {
             BahireHasab.BahireHasabResult bh = BahireHasab.getBahireHasab(year);
-            Holiday fasika    = bh.movableFeasts().get("fasika");
-            Holiday paraclete = bh.movableFeasts().get("paraclete");
-
             List<Integer> out = new ArrayList<>();
             for (int d = 1; d <= daysInMonth; d++) {
-                EthiopianDate date = new EthiopianDate(year, month, d);
-                int weekday = getWeekday(date); // 0=Sun … 6=Sat; Wed=3, Fri=5
-                if (weekday != 3 && weekday != 5) continue;
-
-                // Check Pentecost exclusion window
-                if (fasika != null && paraclete != null) {
-                    int daysFromEaster   = DayArithmetic.diffInDays(date, fasika.ethiopian());
-                    int daysFromParaclete = DayArithmetic.diffInDays(date, paraclete.ethiopian());
-                    if (daysFromEaster >= 1 && daysFromParaclete <= 0) continue;
-                }
-                out.add(d);
+                if (isTsomeDihnetFastDay(new EthiopianDate(year, month, d), bh)) out.add(d);
             }
             return out;
         }
@@ -156,6 +168,76 @@ public final class Fasting {
         List<Integer> result = new ArrayList<>();
         for (int d = startDay; d <= endDay; d++) result.add(d);
         return result;
+    }
+
+    /**
+     * Returns {@code true} if the date is a day of the weekly Wednesday/Friday
+     * fast (Tsome Dihnet).
+     *
+     * <p>Wednesdays and Fridays are fast days except in the 50 days after
+     * Fasika (through Pentecost), and except Genna and Timket when they fall on
+     * a Wednesday or Friday, and except Meskel (Meskerem 17) likewise.
+     *
+     * @param date Ethiopian date
+     * @return {@code true} if the date is a weekly fast day
+     */
+    public static boolean isTsomeDihnetFastDay(EthiopianDate date) {
+        return isTsomeDihnetFastDay(date, BahireHasab.getBahireHasab(date.year()));
+    }
+
+    private static boolean isTsomeDihnetFastDay(EthiopianDate date, BahireHasab.BahireHasabResult bh) {
+        int weekday = getWeekday(date); // 0=Sun … 6=Sat; Wed=3, Fri=5
+        if (weekday != 3 && weekday != 5) return false;
+
+        // Genna, Timket and Meskel are feasts: the weekly fast is not kept on them.
+        if (isFeastThatCancelsWeeklyFast(date)) return false;
+
+        // Pentecost exclusion window
+        Holiday fasika    = bh.movableFeasts().get("fasika");
+        Holiday paraclete = bh.movableFeasts().get("paraclete");
+        if (fasika != null && paraclete != null) {
+            int daysFromEaster    = DayArithmetic.diffInDays(date, fasika.ethiopian());
+            int daysFromParaclete = DayArithmetic.diffInDays(date, paraclete.ethiopian());
+            if (daysFromEaster >= 1 && daysFromParaclete <= 0) return false;
+        }
+        return true;
+    }
+
+    /** Genna is Tahsas 29, or Tahsas 28 in the year after a leap year. */
+    private static int gennaDay(int year) {
+        return isEthiopianLeapYear(year - 1) ? 28 : 29;
+    }
+
+    /** Genna, Timket (Tir 11) and Meskel (Meskerem 17). */
+    private static boolean isFeastThatCancelsWeeklyFast(EthiopianDate date) {
+        return (date.month() == 4 && date.day() == gennaDay(date.year()))
+                || (date.month() == 5 && date.day() == 11)
+                || (date.month() == 1 && date.day() == 17);
+    }
+
+    /** A part of Great Lent, as day offsets from Fasika (inclusive). */
+    private static Optional<DateRange> lentPart(BahireHasab.BahireHasabResult bh, int first, int last) {
+        Holiday fasika = bh.movableFeasts().get("fasika");
+        if (fasika == null) return Optional.empty();
+        return Optional.of(new DateRange(
+                DayArithmetic.addDays(fasika.ethiopian(), first),
+                DayArithmetic.addDays(fasika.ethiopian(), last)));
+    }
+
+    /**
+     * Ramadan ends the day before Eid al-Fitr. If Ethiopia's observed Eid date is
+     * known (and within three days of the calculated one), end the fast the day
+     * before it.
+     */
+    private static DateRange alignRamadanEndWithConfirmedEid(DateRange period) {
+        LocalDate calculatedEid = Conversions.toGCDate(
+                period.end().year(), period.end().month(), period.end().day()).plusDays(1);
+        for (LocalDate eid : KenatConstants.CONFIRMED_ISLAMIC_HOLIDAYS.getOrDefault("eidFitr", List.of())) {
+            if (Math.abs(eid.toEpochDay() - calculatedEid.toEpochDay()) <= 3) {
+                return new DateRange(period.start(), Conversions.toEC(eid.minusDays(1)));
+            }
+        }
+        return period;
     }
 
     // -----------------------------------------------------------------------

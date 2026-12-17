@@ -236,4 +236,23 @@ class HolidaysTest {
             assertEquals(28, genna.ethiopian().day());
         }
     }
+
+    // Proclamation No. 1334/2024: 12 public holidays (days off); Martyrs' Day and Nations, Nationalities and Peoples' Day are memorial days only.
+    @Test
+    void publicFilterMatchesThe12LegalDaysOff() {
+        List<String> keys = new java.util.ArrayList<>(Holidays.getHolidaysForYear(2018, "english", List.of(HolidayTags.PUBLIC))
+                .stream().map(Holiday::key).toList());
+        java.util.Collections.sort(keys);
+        List<String> expected = new java.util.ArrayList<>(List.of("enkutatash", "meskel", "gena", "timket", "adwa", "labour", "patriots", "siklet", "fasika", "eidFitr", "eidAdha", "moulid"));
+        java.util.Collections.sort(expected);
+        assertEquals(expected, keys);
+    }
+
+    @Test
+    void memorialDaysAreNotPublic() {
+        List<String> keys = new java.util.ArrayList<>(Holidays.getHolidaysForYear(2018, "english", List.of(HolidayTags.MEMORIAL))
+                .stream().map(Holiday::key).toList());
+        java.util.Collections.sort(keys);
+        assertEquals(List.of("beherbehereseb", "martyrsDay"), keys);
+    }
 }
